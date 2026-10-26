@@ -420,7 +420,7 @@ export default function Profile() {
         <CohortOptIn />
 
         {/* Change Password */}
-        <ChangePasswordSection />
+        {/* Change password hidden in demo */}
 
         {/* Privacy / hide profile */}
         <PrivacySection
@@ -429,7 +429,7 @@ export default function Profile() {
         />
 
         {/* Delete account */}
-        <DeleteAccountSection />
+        {/* Delete account hidden in demo */}
 
         <Button variant="outline" className="w-full" onClick={signOut}>
           <LogOut className="h-4 w-4 ml-2" />

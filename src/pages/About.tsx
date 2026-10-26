@@ -45,7 +45,7 @@ export default function About() {
             <Link to="/">
               <Button className="h-12 px-8 gradient-primary shadow-glow-primary hover:shadow-glow text-base gap-2">
                 <ArrowLeft className="h-5 w-5" />
-                {user ? "חזרה לאפליקציה" : "כניסה / הרשמה"}
+                חזרה לאפליקציה
               </Button>
             </Link>
           </div>

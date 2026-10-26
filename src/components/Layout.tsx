@@ -1,6 +1,6 @@
 import { ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Home, Users, Network, BarChart3, User, Menu, Bug, Info } from "lucide-react";
+import { Home, Users, Network, BarChart3, User, Menu, Info } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
