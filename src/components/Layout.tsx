@@ -29,6 +29,9 @@ export function Layout({ children }: LayoutProps) {
   return (
     <div className="min-h-screen gradient-mesh relative">
       <ParticleBackground />
+      <div className="sticky top-0 z-[60] w-full bg-accent text-accent-foreground text-center text-xs font-medium py-1" role="note">
+        דמו – נתונים לדוגמה
+      </div>
       {/* Mobile Header */}
       <header className="sticky top-0 z-50 glass-strong md:hidden">
         <div className="flex items-center justify-between px-4 py-3">

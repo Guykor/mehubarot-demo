@@ -6,8 +6,6 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { CommunityProvider } from "@/contexts/CommunityContext";
 import { useDebug } from "@/hooks/useDebug";
-import { DebugIndicator } from "@/components/DebugIndicator";
-import { DebugToolbar } from "@/components/DebugToolbar";
 import Home from "./pages/Home";
 import Onboarding from "./pages/Onboarding";
 import MyNetwork from "./pages/MyNetwork";
@@ -15,8 +13,6 @@ import NetworkView from "./pages/NetworkView";
 import Analytics from "./pages/Analytics";
 import Profile from "./pages/Profile";
 import ParticipantProfile from "./pages/ParticipantProfile";
-import Auth from "./pages/Auth";
-import Admin from "./pages/Admin";
 import About from "./pages/About";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
@@ -53,29 +49,6 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function AdminRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-  const { isAdmin, permissionsChecked } = useDebug();
-
-  if (loading || !permissionsChecked) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to="/auth" replace />;
-  }
-
-  if (!isAdmin) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
-}
-
 function AppRoutes() {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -104,10 +77,7 @@ function AppRoutes() {
 
   return (
     <Routes>
-      <Route
-        path="/auth"
-        element={user && !isAuthCallback ? <Navigate to="/" replace /> : <Auth />}
-      />
+      <Route path="/auth" element={<Navigate to="/" replace />} />
       <Route
         path="/"
         element={
@@ -165,14 +135,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/admin"
-        element={
-          <AdminRoute>
-            <Admin />
-          </AdminRoute>
-        }
-      />
+      <Route path="/admin" element={<Navigate to="/" replace />} />
       <Route path="/about" element={<About />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/terms" element={<TermsOfService />} />
@@ -192,8 +155,6 @@ const App = () => (
         <BrowserRouter>
           <CommunityProvider>
             <AppRoutes />
-            <DebugIndicator />
-            <DebugToolbar />
           </CommunityProvider>
         </BrowserRouter>
       </TooltipProvider>
