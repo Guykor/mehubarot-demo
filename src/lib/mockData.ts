@@ -1,38 +1,191 @@
+// Deterministic synthetic dataset for the public demo.
+// All people and organizations are fictional. A seeded PRNG makes every load identical.
 import { Profile } from "@/hooks/useProfile";
 import { Tables } from "@/integrations/supabase/types";
 import { Cohort, UserCohort } from "@/hooks/useCohorts";
+import { DEMO } from "@/lib/demo";
 
-export const MOCK_COMMUNITY_ID = "mock-community-1";
+export const MOCK_COMMUNITY_ID = DEMO.communityId;
 
 export type Connection = Tables<"connections">;
 export type Notification = Tables<"notifications">;
 
-// Mock Cohorts
+// ---------- Seeded PRNG (mulberry32) ----------
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(20261018);
+const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rand() * arr.length)];
+const int = (min: number, max: number) => min + Math.floor(rand() * (max - min + 1));
+
+// ---------- Fixed timeline (event week) ----------
+const DAY = 24 * 60 * 60 * 1000;
+const EVENT_START = Date.UTC(2026, 9, 18, 7, 0, 0); // 18 Oct 2026
+const iso = (ms: number) => new Date(ms).toISOString();
+
+// ---------- Vocabulary ----------
+const FEMALE = ["נועה", "מאיה", "תמר", "שירה", "יעל", "מיכל", "רוני", "הילה", "ליאת", "אורית", "דנה", "קרן", "עדי", "סיגל", "ענבל", "רותם", "גלית", "אפרת", "נגה", "הדר", "לינוי", "סמאח", "רנא", "אביגיל", "טל", "חן", "עינב", "אסנת", "מירב", "ליה"];
+const MALE = ["איתי", "עומר", "יונתן", "אורי", "דניאל", "נדב", "גיא", "עידו", "אלון", "רועי", "יואב", "אסף", "תומר", "עמית", "ניר", "אביב", "שי", "בועז", "מוחמד", "אחמד", "יוסף", "אליהו", "מתן", "ערן", "דוד", "אריאל", "עמרי", "נועם", "ברק", "שגיא"];
+const LAST = ["כהן", "לוי", "מזרחי", "פרץ", "ביטון", "אברהם", "פרידמן", "שפירא", "אזולאי", "דהן", "חדד", "גבאי", "אוחיון", "יוסף", "רוזן", "קפלן", "גולדברג", "סלים", "חורי", "נסאר", "בן דוד", "אלמוג", "שחר", "רביב", "ברגר", "טל", "עמר", "וקנין", "הלוי", "שטרן", "זילברמן", "אדרי", "בירנבאום", "נחום", "סויסה", "ענבר", "קורן", "אשכנזי", "מנסור", "גרינברג"];
+const CITIES = ["תל אביב יפו", "ירושלים", "חיפה", "באר שבע", "ראשון לציון", "פתח תקווה", "אשדוד", "נתניה", "הרצליה", "רמת גן", "כפר סבא", "רעננה", "רחובות", "מודיעין־מכבים־רעות", "קריית גת", "זכרון יעקב", "נשר", "אשקלון", "חולון", "גבעתיים"];
+const CITY_WEIGHTS = [16, 13, 10, 8, 5, 5, 4, 5, 4, 5, 3, 3, 4, 3, 2, 2, 2, 2, 2, 2];
+
+type Occ = "philanthropy" | "cultural_center" | "entrepreneurship" | "artist" | "local_authority" | "other";
+const OCCS: Occ[] = ["philanthropy", "cultural_center", "entrepreneurship", "artist", "local_authority", "other"];
+
+const ROLES: Record<Occ, string[]> = {
+  philanthropy: ["מנהלת קרן", "רכז מענקים", "מנהלת שותפויות", "יועץ פילנתרופי", "סמנכ״לית פיתוח משאבים"],
+  cultural_center: ["מנהלת מרכז תרבות", "מפיק אירועים", "רכזת קהילה", "מנהל תוכן", "אוצרת"],
+  entrepreneurship: ["מייסדת", "מנכ״ל סטארט־אפ", "יזמת חברתית", "מנהל מוצר", "שותף מייסד"],
+  artist: ["אמנית רב־תחומית", "מוזיקאי", "צלמת", "כוריאוגרף", "מעצבת גרפית", "שחקן ובמאי"],
+  local_authority: ["מנהלת אגף תרבות", "רכז צעירים", "מנהל מחלקת קהילה", "סגנית ראש מועצה", "מתכננת עירונית"],
+  other: ["יועצת ארגונית", "חוקר", "עיתונאית", "מנחה קבוצות", "מורה ומחנך"],
+};
+const ORG_PREFIX: Record<Occ, string[]> = {
+  philanthropy: ["קרן", "קרן", "פורום"],
+  cultural_center: ["מרכז", "בית", "סדנת"],
+  entrepreneurship: ["מעבדת", "חממת", "סטודיו"],
+  artist: ["קולקטיב", "סטודיו", "להקת"],
+  local_authority: ["מינהלת", "רשות", "אגף"],
+  other: ["מכון", "רשת", "עמותת"],
+};
+const ORG_SUFFIX = ["אופק צפוני", "גשר הזית", "חוט אדום", "שקד וטל", "אור הגבעה", "ניצוץ ירוק", "מרחב פתוח", "נקודת מפגש", "הזרע הטוב", "קו המים", "רקמה עירונית", "שורשים וכנפיים", "כוכב השחר", "חצר הלבנים", "דרך הים", "מגדלור הקהילה", "גל חדש", "פסיפס", "תדר", "עננה"];
+
+const LOOKING: Record<Occ, string[]> = {
+  philanthropy: ["פרויקטים קהילתיים עם השפעה מדידה", "יזמים חברתיים בפריפריה", "שותפים למימון משותף"],
+  cultural_center: ["אמנים לרזידנסי", "שיתופי פעולה עם רשויות", "מפיקים לפסטיבל קיץ"],
+  entrepreneurship: ["משקיעים ראשונים", "שותפים מעולם התרבות", "פיילוט עם רשות מקומית"],
+  artist: ["חללי תצוגה", "מימון להפקה", "שיתופי פעולה בין־תחומיים"],
+  local_authority: ["תוכניות תרבות לצעירים", "שותפים מהמגזר השלישי", "רעיונות להחייאת מרכז העיר"],
+  other: ["ארגונים לליווי", "מחקר משותף", "היכרויות חדשות בתחום"],
+};
+const OFFER: Record<Occ, string[]> = {
+  philanthropy: ["ליווי בכתיבת בקשות מענק", "חיבור לקרנות", "ייעוץ באסטרטגיית גיוס"],
+  cultural_center: ["חלל לאירועים", "ניסיון בהפקות קהילתיות", "קהל רחב ומעורב"],
+  entrepreneurship: ["חשיבה עסקית ומודלים", "ניסיון בבניית מוצר", "רשת מנטורים"],
+  artist: ["סדנאות יצירה", "עיצוב ויזואלי", "מופעים לאירועים"],
+  local_authority: ["גישה לתקציבים עירוניים", "חיבור לתושבים", "ידע ברגולציה מקומית"],
+  other: ["הנחיית תהליכים", "כתיבה ותוכן", "ניתוח נתונים"],
+};
+const NOTES = ["נפגשנו בהפסקת הקפה, לקבוע פגישת המשך", "רעיון לשיתוף פעולה בפסטיבל", "להעביר לה את פרטי הקרן", "שיחה מעולה על תרבות בפריפריה", "לבדוק אפשרות לפיילוט משותף", "הכרנו דרך הסדנה של יום 1", "לשלוח מצגת עד סוף השבוע", "חיבור טבעי, אותם ערכים"];
+
+function weightedPick<T>(items: T[], weights: number[]): T {
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = rand() * total;
+  for (let i = 0; i < items.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return items[i];
+  }
+  return items[items.length - 1];
+}
+
+// ---------- Profiles ----------
+const N_PROFILES = 120;
+const usedNames = new Set<string>();
+
+export const mockProfiles: Profile[] = Array.from({ length: N_PROFILES }, (_, i) => {
+  const n = i + 1;
+  let full = "";
+  do {
+    const first = n === 1 ? "נועה" : rand() < 0.55 ? pick(FEMALE) : pick(MALE);
+    full = n === 1 ? "נועה אלמוג" : `${first} ${pick(LAST)}`;
+  } while (usedNames.has(full));
+  usedNames.add(full);
+  const occupation: Occ = n === 1 ? "cultural_center" : weightedPick(OCCS, [18, 22, 20, 20, 12, 8]);
+  const city = n === 1 ? "חיפה" : weightedPick(CITIES, CITY_WEIGHTS);
+  const hasOrg = rand() < 0.85;
+  const joined = EVENT_START + int(0, 7) * DAY + int(0, 10) * 60 * 60 * 1000;
+  return {
+    id: `mock-${n}`,
+    user_id: `mock-user-${n}`,
+    full_name: full,
+    email: `participant${n}@example.com`,
+    phone: `050-555${String(1000 + n).slice(-4)}`,
+    social_account: rand() < 0.5 ? `linkedin.com/in/demo-user-${n}` : rand() < 0.5 ? `@demo_user_${n}` : null,
+    city,
+    occupation,
+    role: pick(ROLES[occupation]),
+    looking_for: pick(LOOKING[occupation]),
+    can_offer: pick(OFFER[occupation]),
+    avatar_url: null,
+    organization: hasOrg ? `${pick(ORG_PREFIX[occupation])} ${pick(ORG_SUFFIX)}` : null,
+    organization_canonical: null,
+    role_canonical: null,
+    community_id: MOCK_COMMUNITY_ID,
+    created_at: iso(joined),
+    updated_at: iso(joined),
+    hidden_from_directory: false,
+    terms_accepted_at: iso(joined),
+  } as Profile;
+});
+
+// ---------- Connections (preferential attachment) ----------
+const TARGET_CONNECTIONS = 290;
+const DEMO_DEGREE = 12;
+const ids = mockProfiles.map((p) => p.id);
+// 15 participants without any connection
+const isolated = new Set(ids.slice(-15));
+const pool = ids.filter((id) => id !== DEMO.profileId && !isolated.has(id));
+const degree = new Map<string, number>(ids.map((id) => [id, 0]));
+const edgeKeys = new Set<string>();
+const edges: [string, string][] = [];
+const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+function addEdge(a: string, b: string) {
+  if (a === b || edgeKeys.has(key(a, b))) return false;
+  edgeKeys.add(key(a, b));
+  edges.push([a, b]);
+  degree.set(a, degree.get(a)! + 1);
+  degree.set(b, degree.get(b)! + 1);
+  return true;
+}
+function prefPick(exclude: string): string {
+  const weights = pool.map((id) => (id === exclude ? 0 : Math.pow(degree.get(id)! + 1, 1.3)));
+  return weightedPick(pool, weights);
+}
+// Make sure every pool member gets at least one link, building a scale-free-ish graph.
+for (let i = 1; i < pool.length; i++) {
+  const prev = pool.slice(0, i);
+  const w = prev.map((id) => Math.pow(degree.get(id)! + 1, 1.5));
+  addEdge(pool[i], weightedPick(prev, w));
+}
+// Demo user: exactly 12 connections
+while (degree.get(DEMO.profileId)! < DEMO_DEGREE) addEdge(DEMO.profileId, prefPick(DEMO.profileId));
+// Fill up the rest
+while (edges.length < TARGET_CONNECTIONS) {
+  const a = pick(pool);
+  addEdge(a, prefPick(a));
+}
+
+const TYPES: Connection["type"][] = ["want_to_talk", "talked_continue", "collaborated"];
+export const mockConnections: Connection[] = edges.map(([a, b], i) => {
+  const type = weightedPick(TYPES, [40, 40, 20]);
+  const created = EVENT_START + Math.floor(rand() * 8 * DAY);
+  const [from, to] = rand() < 0.5 ? [a, b] : [b, a];
+  return {
+    id: `conn-${i + 1}`,
+    from_user_id: from,
+    to_user_id: to,
+    type,
+    notes: rand() < 0.12 ? pick(NOTES) : null,
+    community_id: MOCK_COMMUNITY_ID,
+    created_at: iso(created),
+    updated_at: iso(created),
+  } as Connection;
+});
+
+// ---------- Cohorts ----------
 export const mockCohorts: Cohort[] = [
-  {
-    id: "mock-cohort-1",
-    name: "יום 1",
-    start_date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30).toISOString(), // 30 days ago
-    end_date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 15).toISOString(), // 15 days ago
-  },
-  {
-    id: "mock-cohort-2",
-    name: "יום 2",
-    start_date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 14).toISOString(), // 14 days ago
-    end_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(), // 7 days from now (active)
-  },
-  {
-    id: "mock-cohort-3",
-    name: "יום 3",
-    start_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 8).toISOString(), // 8 days from now
-    end_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString(), // 30 days from now
-  },
+  { id: "mock-cohort-1", name: "יום 1", start_date: iso(EVENT_START), end_date: iso(EVENT_START + DAY) },
+  { id: "mock-cohort-2", name: "קהילה פעילה (כנס ואחריו)", start_date: iso(EVENT_START), end_date: iso(EVENT_START + 3 * 365 * DAY) },
 ];
 
-// Mock profile-cohort assignments
-// Profiles 1-6 are in cohort 1 (initial)
-// Profiles 7-12 are in cohort 2 (initial)
-// Profiles 1-3 also opted into cohort 2
 export interface MockProfileCohort {
   profile_id: string;
   cohort_id: string;
@@ -41,542 +194,86 @@ export interface MockProfileCohort {
   joined_at: string;
 }
 
-export const mockProfileCohorts: MockProfileCohort[] = [
-  // Cohort 1 - initial members
-  { profile_id: "mock-1", cohort_id: "mock-cohort-1", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[0].start_date },
-  { profile_id: "mock-2", cohort_id: "mock-cohort-1", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[0].start_date },
-  { profile_id: "mock-3", cohort_id: "mock-cohort-1", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[0].start_date },
-  { profile_id: "mock-4", cohort_id: "mock-cohort-1", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[0].start_date },
-  { profile_id: "mock-5", cohort_id: "mock-cohort-1", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[0].start_date },
-  { profile_id: "mock-6", cohort_id: "mock-cohort-1", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[0].start_date },
-  // Cohort 2 - initial members
-  { profile_id: "mock-7", cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[1].start_date },
-  { profile_id: "mock-8", cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[1].start_date },
-  { profile_id: "mock-9", cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[1].start_date },
-  { profile_id: "mock-10", cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[1].start_date },
-  { profile_id: "mock-11", cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[1].start_date },
-  { profile_id: "mock-12", cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[1].start_date },
-  // Opt-ins: profiles 1-3 from cohort 1 also joined cohort 2
-  { profile_id: "mock-1", cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: false, joined_at: new Date().toISOString() },
-  { profile_id: "mock-2", cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: false, joined_at: new Date().toISOString() },
-  { profile_id: "mock-3", cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: false, joined_at: new Date().toISOString() },
-];
+export const mockProfileCohorts: MockProfileCohort[] = mockProfiles.flatMap((p, i) => {
+  const rows: MockProfileCohort[] = [];
+  const inDay1 = i < 70; // first 70 arrived on day 1
+  if (inDay1) rows.push({ profile_id: p.id, cohort_id: "mock-cohort-1", community_id: MOCK_COMMUNITY_ID, is_initial: true, joined_at: mockCohorts[0].start_date });
+  // Everyone except a few day-1-only participants is in the active community
+  if (!inDay1 || i % 5 !== 3) rows.push({ profile_id: p.id, cohort_id: "mock-cohort-2", community_id: MOCK_COMMUNITY_ID, is_initial: !inDay1, joined_at: p.created_at });
+  return rows;
+});
 
-export const mockProfiles: Profile[] = [
-  {
-    id: "mock-1",
-    user_id: "mock-user-1",
-    full_name: "דני כהן",
-    email: "dani@example.com",
-    phone: "050-1234567",
-    social_account: "linkedin.com/in/danicohen",
-    city: "תל אביב",
-    occupation: "philanthropy",
-    role: "מנכ״ל",
-    looking_for: "שותפויות לפרויקטים חברתיים",
-    can_offer: "ייעוץ בתחום הפילנתרופיה, קשרים עם קרנות",
-    avatar_url: "https://randomuser.me/api/portraits/men/1.jpg",
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-2",
-    user_id: "mock-user-2",
-    full_name: "מיכל לוי",
-    email: "michal@example.com",
-    phone: "052-9876543",
-    social_account: "@michal_levi",
-    city: "ירושלים",
-    occupation: "cultural_center",
-    role: "מנהלת תוכן",
-    looking_for: "שיתופי פעולה תרבותיים",
-    can_offer: "ניהול אירועים, קשרי קהילה",
-    avatar_url: "https://randomuser.me/api/portraits/women/2.jpg",
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-3",
-    user_id: "mock-user-3",
-    full_name: "יוסי אברהם",
-    email: "yossi@example.com",
-    phone: "054-5551234",
-    social_account: "linkedin.com/in/yossiabraham",
-    city: "חיפה",
-    occupation: "entrepreneurship",
-    role: "מייסד",
-    looking_for: "משקיעים לסטארטאפ",
-    can_offer: "הדרכה בתחום היזמות, מנטורינג",
-    avatar_url: "https://randomuser.me/api/portraits/men/3.jpg",
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-4",
-    user_id: "mock-user-4",
-    full_name: "רחל גולן",
-    email: "rachel@example.com",
-    phone: "053-7778888",
-    social_account: "@rachel_golan_art",
-    city: "באר שבע",
-    occupation: "artist",
-    role: "אמנית ויזואלית",
-    looking_for: "הזדמנויות תצוגה",
-    can_offer: "סדנאות אמנות, עיצוב ויזואלי",
-    avatar_url: "https://randomuser.me/api/portraits/women/4.jpg",
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-5",
-    user_id: "mock-user-5",
-    full_name: "אורי שלום",
-    email: "ori@example.com",
-    phone: "050-1112233",
-    social_account: "linkedin.com/in/orishalom",
-    city: "רמת גן",
-    occupation: "philanthropy",
-    role: null,
-    looking_for: "פרויקטים חברתיים משותפים",
-    can_offer: "ניסיון בגיוס כספים",
-    avatar_url: null,
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-6",
-    user_id: "mock-user-6",
-    full_name: "נועה ברק",
-    email: "noa@example.com",
-    phone: "052-3334444",
-    social_account: "@noabarak",
-    city: "הרצליה",
-    occupation: "entrepreneurship",
-    role: "סמנכ״לית פיתוח עסקי",
-    looking_for: "שותפים טכנולוגיים",
-    can_offer: "פיתוח עסקי, אסטרטגיה",
-    avatar_url: "https://randomuser.me/api/portraits/women/6.jpg",
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-7",
-    user_id: "mock-user-7",
-    full_name: "עמית רוזן",
-    email: "amit@example.com",
-    phone: "054-6667777",
-    social_account: "linkedin.com/in/amitrosen",
-    city: "פתח תקווה",
-    occupation: "cultural_center",
-    role: "מנהל מרכז תרבות",
-    looking_for: "מרצים ואמנים לאירועים",
-    can_offer: "אולמות והפקה",
-    avatar_url: "https://randomuser.me/api/portraits/men/7.jpg",
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-8",
-    user_id: "mock-user-8",
-    full_name: "שרה מזרחי",
-    email: "sara@example.com",
-    phone: "050-8889999",
-    social_account: "@sara_mizrachi_art",
-    city: "אשדוד",
-    occupation: "artist",
-    role: "צלמת ופסלת",
-    looking_for: "גלריות לתערוכות",
-    can_offer: "ציורים, פיסול, עבודות אמנות",
-    avatar_url: "https://randomuser.me/api/portraits/women/8.jpg",
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-9",
-    user_id: "mock-user-9",
-    full_name: "דוד פרידמן",
-    email: "david@example.com",
-    phone: "053-1112222",
-    social_account: "linkedin.com/in/davidfriedman",
-    city: "נתניה",
-    occupation: "other",
-    role: "יועץ פיננסי",
-    looking_for: "הזדמנויות השקעה",
-    can_offer: "ליווי פיננסי, ייעוץ",
-    avatar_url: null,
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-10",
-    user_id: "mock-user-10",
-    full_name: "תמר אביב",
-    email: "tamar@example.com",
-    phone: "052-4445555",
-    social_account: "@tamaraviv",
-    city: "תל אביב",
-    occupation: "philanthropy",
-    role: "יו״ר קרן",
-    looking_for: "ארגונים חברתיים לתמיכה",
-    can_offer: "תקציבים ומשאבים",
-    avatar_url: "https://randomuser.me/api/portraits/women/10.jpg",
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-11",
-    user_id: "mock-user-11",
-    full_name: "איתן גרין",
-    email: "eitan@example.com",
-    phone: "054-7778889",
-    social_account: "linkedin.com/in/eitangreen",
-    city: "ראשון לציון",
-    occupation: "entrepreneurship",
-    role: "CTO",
-    looking_for: "מנטורים בתחום הטכנולוגיה",
-    can_offer: "ידע בבינה מלאכותית",
-    avatar_url: "https://randomuser.me/api/portraits/men/11.jpg",
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
-  {
-    id: "mock-12",
-    user_id: "mock-user-12",
-    full_name: "הילה ששון",
-    email: "hila@example.com",
-    phone: "050-2223333",
-    social_account: "@hila_sasson",
-    city: "חולון",
-    occupation: "cultural_center",
-    role: null,
-    looking_for: "תוכניות חינוכיות",
-    can_offer: "חללים ליצירה, סדנאות",
-    avatar_url: null,
-    organization: null,
-    organization_canonical: null,
-    role_canonical: null,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    hidden_from_directory: false,
-    terms_accepted_at: null,
-  },
+// ---------- Notifications for the demo user ----------
+const demoConns = mockConnections
+  .filter((c) => c.from_user_id === DEMO.profileId || c.to_user_id === DEMO.profileId)
+  .sort((a, b) => b.created_at.localeCompare(a.created_at));
+const otherOf = (c: Connection) => (c.from_user_id === DEMO.profileId ? c.to_user_id : c.from_user_id);
+const nameOf = (id: string) => mockProfiles.find((p) => p.id === id)!.full_name;
+const NOTIF_SPEC: { type: Notification["type"]; verb: string; read: boolean }[] = [
+  { type: "connection_added", verb: "יצר/ה איתך חיבור", read: false },
+  { type: "connection_updated", verb: "עדכן/ה את החיבור איתך", read: false },
+  { type: "connection_added", verb: "יצר/ה איתך חיבור", read: false },
+  { type: "connection_updated", verb: "עדכן/ה את החיבור איתך", read: true },
+  { type: "connection_added", verb: "יצר/ה איתך חיבור", read: true },
 ];
+export const mockNotifications: Notification[] = NOTIF_SPEC.map((s, i) => {
+  const c = demoConns[i];
+  return {
+    id: `notif-${i + 1}`,
+    user_id: DEMO.userId,
+    type: s.type,
+    actor_profile_id: otherOf(c),
+    connection_id: c.id,
+    message: `${nameOf(otherOf(c))} ${s.verb}`,
+    read: s.read,
+    community_id: MOCK_COMMUNITY_ID,
+    created_at: c.created_at,
+  } as Notification;
+});
 
-export const mockConnections: Connection[] = [
-  {
-    id: "conn-1",
-    from_user_id: "mock-1",
-    to_user_id: "mock-2",
-    type: "collaborated",
-    notes: "עבדנו יחד על אירוע תרבותי מוצלח",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "conn-2",
-    from_user_id: "mock-1",
-    to_user_id: "mock-4",
-    type: "want_to_talk",
-    notes: "רוצה ללמוד על עיצוב",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "conn-3",
-    from_user_id: "mock-2",
-    to_user_id: "mock-3",
-    type: "collaborated",
-    notes: "עבדנו יחד על פרויקט תרבותי",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "conn-4",
-    from_user_id: "mock-3",
-    to_user_id: "mock-5",
-    type: "want_to_talk",
-    notes: "רוצה להכיר",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "conn-5",
-    from_user_id: "mock-6",
-    to_user_id: "mock-7",
-    type: "collaborated",
-    notes: "שיתוף פעולה באירוע יזמות",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "conn-6",
-    from_user_id: "mock-8",
-    to_user_id: "mock-4",
-    type: "talked_continue",
-    notes: "דיברנו על תערוכה משותפת",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "conn-7",
-    from_user_id: "mock-9",
-    to_user_id: "mock-10",
-    type: "want_to_talk",
-    notes: "מעוניין בשותפות",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "conn-8",
-    from_user_id: "mock-11",
-    to_user_id: "mock-6",
-    type: "collaborated",
-    notes: "עבדנו על פרויקט AI יחד",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "conn-9",
-    from_user_id: "mock-12",
-    to_user_id: "mock-2",
-    type: "talked_continue",
-    notes: "נפגשנו ורוצים להמשיך",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "conn-10",
-    from_user_id: "mock-1",
-    to_user_id: "mock-10",
-    type: "talked_continue",
-    notes: "דיון על פילנתרופיה משותפת",
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-];
-
-export const mockNotifications: Notification[] = [
-  {
-    id: "notif-1",
-    user_id: "mock-user-1",
-    type: "connection_added",
-    actor_profile_id: "mock-2",
-    connection_id: "conn-1",
-    message: "מיכל לוי יצרה איתך חיבור",
-    read: false,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date(Date.now() - 1000 * 60 * 5).toISOString(), // 5 minutes ago
-  },
-  {
-    id: "notif-2",
-    user_id: "mock-user-1",
-    type: "connection_updated",
-    actor_profile_id: "mock-4",
-    connection_id: "conn-2",
-    message: "רחל גולן עדכנה את החיבור איתך",
-    read: false,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // 30 minutes ago
-  },
-  {
-    id: "notif-3",
-    user_id: "mock-user-1",
-    type: "connection_added",
-    actor_profile_id: "mock-10",
-    connection_id: "conn-10",
-    message: "תמר אביב יצרה איתך חיבור",
-    read: true,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(), // 2 hours ago
-  },
-  {
-    id: "notif-4",
-    user_id: "mock-user-1",
-    type: "connection_removed",
-    actor_profile_id: "mock-3",
-    connection_id: null,
-    message: "יוסי אברהם הסיר את החיבור איתך",
-    read: true,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // 1 day ago
-  },
-  {
-    id: "notif-5",
-    user_id: "mock-user-1",
-    type: "connection_added",
-    actor_profile_id: "mock-6",
-    connection_id: null,
-    message: "נועה ברק יצרה איתך חיבור",
-    read: true,
-    community_id: MOCK_COMMUNITY_ID,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(), // 2 days ago
-  },
-];
-
+// ---------- Helpers ----------
 export function isDebugMode(): boolean {
-  if (typeof window === "undefined") return false;
-  const params = new URLSearchParams(window.location.search);
-  return params.get("debug")?.toLowerCase() === "true";
+  return true;
 }
 
-// Helper to get mock profile by ID
 export function getMockProfileById(id: string): Profile | undefined {
   return mockProfiles.find((p) => p.id === id);
 }
 
-// Helper to get mock connections for a user
 export function getMockConnectionsForUser(profileId: string): Connection[] {
-  return mockConnections.filter(
-    (c) => c.from_user_id === profileId || c.to_user_id === profileId
-  );
+  return mockConnections.filter((c) => c.from_user_id === profileId || c.to_user_id === profileId);
 }
 
-// Helper to get mock notifications for a user
 export function getMockNotificationsForUser(userId: string): Notification[] {
   return mockNotifications.filter((n) => n.user_id === userId);
 }
 
 // Directory version (non-sensitive fields only)
 export const mockProfilesDirectory = mockProfiles.map(({ id, full_name, city, occupation, role, looking_for, can_offer, avatar_url, organization }) => ({
-  id,
-  full_name,
-  city,
-  occupation,
-  role,
-  looking_for,
-  can_offer,
-  avatar_url,
-  organization,
+  id, full_name, city, occupation, role, looking_for, can_offer, avatar_url, organization,
 }));
 
-// Cohort helpers
 export function getMockActiveCohort(): Cohort | null {
-  const now = new Date();
-  return mockCohorts.find(c => {
-    const start = new Date(c.start_date);
-    const end = new Date(c.end_date);
-    return now >= start && now <= end;
-  }) || null;
+  return mockCohorts[1];
 }
 
 export function getMockUserCohorts(profileId: string): UserCohort[] {
   return mockProfileCohorts
-    .filter(pc => pc.profile_id === profileId)
-    .map(pc => {
-      const cohort = mockCohorts.find(c => c.id === pc.cohort_id)!;
-      return {
-        ...cohort,
-        is_initial: pc.is_initial,
-        joined_at: pc.joined_at,
-      };
-    });
+    .filter((pc) => pc.profile_id === profileId)
+    .map((pc) => ({ ...mockCohorts.find((c) => c.id === pc.cohort_id)!, is_initial: pc.is_initial, joined_at: pc.joined_at }));
 }
 
 export function getMockAvailableCohorts(profileId: string): Cohort[] {
-  const userCohortIds = new Set(
-    mockProfileCohorts.filter(pc => pc.profile_id === profileId).map(pc => pc.cohort_id)
-  );
-  const initialCohort = mockProfileCohorts.find(pc => pc.profile_id === profileId && pc.is_initial);
-  if (!initialCohort) return [];
-  
-  const initialCohortData = mockCohorts.find(c => c.id === initialCohort.cohort_id);
-  if (!initialCohortData) return [];
-
-  return mockCohorts.filter(c => 
-    !userCohortIds.has(c.id) && 
-    new Date(c.start_date) > new Date(initialCohortData.start_date)
-  );
+  const mine = new Set(mockProfileCohorts.filter((pc) => pc.profile_id === profileId).map((pc) => pc.cohort_id));
+  return mockCohorts.filter((c) => !mine.has(c.id));
 }
 
 export function getMockProfilesInCohort(cohortId: string): typeof mockProfilesDirectory {
-  const profileIdsInCohort = new Set(
-    mockProfileCohorts.filter(pc => pc.cohort_id === cohortId).map(pc => pc.profile_id)
-  );
-  return mockProfilesDirectory.filter(p => profileIdsInCohort.has(p.id));
+  const inCohort = new Set(mockProfileCohorts.filter((pc) => pc.cohort_id === cohortId).map((pc) => pc.profile_id));
+  return mockProfilesDirectory.filter((p) => inCohort.has(p.id));
 }
 
 export function getMockConnectionsInCohort(cohortId: string): Connection[] {
-  const profileIdsInCohort = new Set(
-    mockProfileCohorts.filter(pc => pc.cohort_id === cohortId).map(pc => pc.profile_id)
-  );
-  return mockConnections.filter(
-    c => profileIdsInCohort.has(c.from_user_id) && profileIdsInCohort.has(c.to_user_id)
-  );
+  const inCohort = new Set(mockProfileCohorts.filter((pc) => pc.cohort_id === cohortId).map((pc) => pc.profile_id));
+  return mockConnections.filter((c) => inCohort.has(c.from_user_id) && inCohort.has(c.to_user_id));
 }

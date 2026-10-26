@@ -3,7 +3,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 import { useDebug } from "./useDebug";
 import { Tables, TablesUpdate, Enums } from "@/integrations/supabase/types";
-import { mockProfiles, mockProfilesDirectory } from "@/lib/mockData";
+import { mockProfiles, mockProfilesDirectory, mockConnections } from "@/lib/mockData";
+import { DEMO } from "@/lib/demo";
+
+// Demo privacy rule: email/phone only for self and direct connections.
+export function demoCanSeeContact(profileId: string): boolean {
+  if (profileId === DEMO.profileId) return true;
+  return mockConnections.some(
+    (c) =>
+      (c.from_user_id === DEMO.profileId && c.to_user_id === profileId) ||
+      (c.to_user_id === DEMO.profileId && c.from_user_id === profileId)
+  );
+}
+function withDemoPrivacy(p: Profile): Profile {
+  return demoCanSeeContact(p.id) ? { ...p } : { ...p, email: null as any, phone: null };
+}
+const demoSelf = () => mockProfiles.find((p) => p.id === DEMO.profileId)!;
 import { profileUpdateSchema } from "@/lib/validation";
 
 export type Profile = Tables<"profiles">;
@@ -39,7 +54,7 @@ export function useCurrentProfile() {
     queryKey: ["profile", user?.id, useMockData],
     queryFn: async () => {
       if (useMockData) {
-        return mockProfiles[0];
+        return { ...demoSelf() };
       }
       if (!user) return null;
       const { data, error } = await supabase
@@ -84,7 +99,7 @@ export function useProfiles() {
     queryKey: ["profiles", useMockData],
     queryFn: async () => {
       if (useMockData) {
-        return mockProfiles;
+        return mockProfiles.map(withDemoPrivacy);
       }
       const { data, error } = await supabase
         .from("profiles")
@@ -107,7 +122,8 @@ export function useFullProfile(profileId: string | undefined, enabled: boolean =
     queryKey: ["profile-full", profileId, useMockData],
     queryFn: async () => {
       if (useMockData) {
-        return mockProfiles.find(p => p.id === profileId) || null;
+        const p = mockProfiles.find(p => p.id === profileId);
+        return p ? withDemoPrivacy(p) : null;
       }
       if (!profileId) return null;
 
@@ -144,8 +160,8 @@ export function useUpdateProfile() {
       const validated = validationResult.data;
 
       if (useMockData) {
-        console.log("[DEBUG] Would update profile:", validated);
-        return { ...mockProfiles[0], ...validated };
+        Object.assign(demoSelf(), validated, { updated_at: new Date().toISOString() });
+        return { ...demoSelf() };
       }
       if (!user) throw new Error("Not authenticated");
 

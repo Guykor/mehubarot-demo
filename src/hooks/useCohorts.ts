@@ -10,8 +10,11 @@ import {
   getMockAvailableCohorts,
   getMockProfilesInCohort,
   getMockConnectionsInCohort,
-  mockProfiles
+  mockProfiles,
+  mockProfileCohorts,
+  MOCK_COMMUNITY_ID
 } from "@/lib/mockData";
+import { DEMO } from "@/lib/demo";
 
 export interface Cohort {
   id: string;
@@ -73,7 +76,7 @@ export function useUserCohorts() {
     queryFn: async () => {
       if (useMockData) {
         // In mock mode, use first mock profile as current user
-        const mockProfileId = mockProfiles[0].id;
+        const mockProfileId = DEMO.profileId;
         return getMockUserCohorts(mockProfileId);
       }
       if (!profile?.id) return [];
@@ -96,7 +99,7 @@ export function useAvailableCohorts() {
     queryKey: ["available-cohorts", profile?.id, useMockData],
     queryFn: async () => {
       if (useMockData) {
-        const mockProfileId = mockProfiles[0].id;
+        const mockProfileId = DEMO.profileId;
         return getMockAvailableCohorts(mockProfileId);
       }
       if (!profile?.id) return [];
@@ -119,7 +122,9 @@ export function useJoinCohort() {
   return useMutation({
     mutationFn: async (cohortId: string) => {
       if (useMockData) {
-        // In mock mode, just simulate success
+        if (!mockProfileCohorts.some((pc) => pc.profile_id === DEMO.profileId && pc.cohort_id === cohortId)) {
+          mockProfileCohorts.push({ profile_id: DEMO.profileId, cohort_id: cohortId, community_id: MOCK_COMMUNITY_ID, is_initial: false, joined_at: new Date().toISOString() });
+        }
         return;
       }
       if (!profile?.id) throw new Error("Not authenticated");
@@ -138,6 +143,8 @@ export function useJoinCohort() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["user-cohorts"] });
       queryClient.invalidateQueries({ queryKey: ["available-cohorts"] });
+      queryClient.invalidateQueries({ queryKey: ["profiles-in-cohort"] });
+      queryClient.invalidateQueries({ queryKey: ["connections-in-cohort"] });
     }
   });
 }
@@ -151,7 +158,8 @@ export function useLeaveCohort() {
   return useMutation({
     mutationFn: async (cohortId: string) => {
       if (useMockData) {
-        // In mock mode, just simulate success
+        const i = mockProfileCohorts.findIndex((pc) => pc.profile_id === DEMO.profileId && pc.cohort_id === cohortId && !pc.is_initial);
+        if (i >= 0) mockProfileCohorts.splice(i, 1);
         return;
       }
       if (!profile?.id) throw new Error("Not authenticated");
@@ -167,6 +175,8 @@ export function useLeaveCohort() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["user-cohorts"] });
       queryClient.invalidateQueries({ queryKey: ["available-cohorts"] });
+      queryClient.invalidateQueries({ queryKey: ["profiles-in-cohort"] });
+      queryClient.invalidateQueries({ queryKey: ["connections-in-cohort"] });
     }
   });
 }
