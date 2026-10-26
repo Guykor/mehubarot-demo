@@ -11,8 +11,10 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      // Demo build: swap the backend client for an offline stub so no request ever leaves the browser.
+      { find: /^@\/integrations\/supabase\/client$/, replacement: path.resolve(__dirname, "./src/demo/supabaseStub.ts") },
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+    ],
   },
 }));
