@@ -1,3 +1,4 @@
+import { DEFAULT_COHORT_ID } from "@/lib/mockData";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -9,11 +10,11 @@ interface SelectedCohortState {
 export const useSelectedCohort = create<SelectedCohortState>()(
   persist(
     (set) => ({
-      selectedCohortId: null,
+      selectedCohortId: DEFAULT_COHORT_ID,
       setSelectedCohortId: (id) => set({ selectedCohortId: id }),
     }),
     {
-      name: "selected-cohort-storage",
+      name: "demo-selected-cohort",
     }
   )
 );

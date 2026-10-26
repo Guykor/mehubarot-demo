@@ -185,6 +185,10 @@ export const mockCohorts: Cohort[] = [
   { id: "mock-cohort-1", name: "יום 1", start_date: iso(EVENT_START), end_date: iso(EVENT_START + DAY) },
   { id: "mock-cohort-2", name: "קהילה פעילה (כנס ואחריו)", start_date: iso(EVENT_START), end_date: iso(EVENT_START + 3 * 365 * DAY) },
 ];
+// Virtual "everyone" option so the full network (all profiles and connections) is reachable.
+export const ALL_COHORT_ID = "mock-cohort-all";
+export const DEFAULT_COHORT_ID = "mock-cohort-2";
+const allCohort: Cohort = { id: ALL_COHORT_ID, name: "כל המשתתפים", start_date: iso(EVENT_START), end_date: iso(EVENT_START + 3 * 365 * DAY) };
 
 export interface MockProfileCohort {
   profile_id: string;
@@ -260,7 +264,8 @@ export function getMockActiveCohort(): Cohort | null {
 export function getMockUserCohorts(profileId: string): UserCohort[] {
   return mockProfileCohorts
     .filter((pc) => pc.profile_id === profileId)
-    .map((pc) => ({ ...mockCohorts.find((c) => c.id === pc.cohort_id)!, is_initial: pc.is_initial, joined_at: pc.joined_at }));
+    .map((pc) => ({ ...mockCohorts.find((c) => c.id === pc.cohort_id)!, is_initial: pc.is_initial, joined_at: pc.joined_at }))
+    .concat([{ ...allCohort, is_initial: false, joined_at: allCohort.start_date }]);
 }
 
 export function getMockAvailableCohorts(profileId: string): Cohort[] {
@@ -269,11 +274,13 @@ export function getMockAvailableCohorts(profileId: string): Cohort[] {
 }
 
 export function getMockProfilesInCohort(cohortId: string): typeof mockProfilesDirectory {
+  if (cohortId === ALL_COHORT_ID) return mockProfilesDirectory;
   const inCohort = new Set(mockProfileCohorts.filter((pc) => pc.cohort_id === cohortId).map((pc) => pc.profile_id));
   return mockProfilesDirectory.filter((p) => inCohort.has(p.id));
 }
 
 export function getMockConnectionsInCohort(cohortId: string): Connection[] {
+  if (cohortId === ALL_COHORT_ID) return mockConnections;
   const inCohort = new Set(mockProfileCohorts.filter((pc) => pc.cohort_id === cohortId).map((pc) => pc.profile_id));
   return mockConnections.filter((c) => inCohort.has(c.from_user_id) && inCohort.has(c.to_user_id));
 }

@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import ParticleBackground from "@/components/ParticleBackground";
 import { NotificationBell } from "@/components/NotificationBell";
-import { ReportIssueDialog } from "@/components/ReportIssueDialog";
 import { CohortSelector } from "@/components/CohortSelector";
 
 interface LayoutProps {
@@ -94,14 +93,6 @@ export function Layout({ children }: LayoutProps) {
                   <Info className="h-4 w-4" />
                   אודות
                 </Link>
-                <ReportIssueDialog
-                  trigger={
-                    <Button variant="ghost" size="sm" className="w-full gap-2 text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent">
-                      <Bug className="h-4 w-4" />
-                      דווח על תקלה
-                    </Button>
-                  }
-                />
                 <div className="text-center">
                   <p className="text-xs text-sidebar-foreground/50">
                     נוצר ע״י Guy Kornblit
@@ -177,14 +168,6 @@ export function Layout({ children }: LayoutProps) {
               <Info className="h-4 w-4" />
               אודות
             </Link>
-            <ReportIssueDialog
-              trigger={
-                <Button variant="ghost" size="sm" className="w-full gap-2 text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent">
-                  <Bug className="h-4 w-4" />
-                  דווח על תקלה
-                </Button>
-              }
-            />
             <div className="text-center">
               <p className="text-xs text-sidebar-foreground/50">
                 נוצר ע״י Guy Kornblit
