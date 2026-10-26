@@ -23,7 +23,7 @@ export interface Notification {
 
 // Transform mock notifications to include actor_profile
 function getMockNotificationsWithProfiles(): Notification[] {
-  return mockNotifications.map((n) => {
+  return [...mockNotifications].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((n) => {
     const actorProfile = mockProfiles.find((p) => p.id === n.actor_profile_id);
     return {
       ...n,
@@ -113,7 +113,8 @@ export function useMarkAsRead() {
   return useMutation({
     mutationFn: async (notificationId: string) => {
       if (useMockData) {
-        // In mock mode, just return - the UI will handle the visual state
+        const n = mockNotifications.find((x) => x.id === notificationId);
+        if (n) n.read = true;
         return;
       }
 
@@ -138,7 +139,7 @@ export function useMarkAllAsRead() {
   return useMutation({
     mutationFn: async () => {
       if (useMockData) {
-        // In mock mode, just invalidate to trigger UI update
+        mockNotifications.forEach((n) => { n.read = true; });
         return;
       }
 

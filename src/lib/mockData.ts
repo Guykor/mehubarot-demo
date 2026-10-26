@@ -98,7 +98,7 @@ export const mockProfiles: Profile[] = Array.from({ length: N_PROFILES }, (_, i)
     full = n === 1 ? "נועה אלמוג" : `${first} ${pick(LAST)}`;
   } while (usedNames.has(full));
   usedNames.add(full);
-  const occupation = n === 1 ? "cultural_center" : OCCS[i % OCCS.length === 5 && rand() < 0.5 ? int(0, 4) : i % OCCS.length];
+  const occupation: Occ = n === 1 ? "cultural_center" : weightedPick(OCCS, [18, 22, 20, 20, 12, 8]);
   const city = n === 1 ? "חיפה" : weightedPick(CITIES, CITY_WEIGHTS);
   const hasOrg = rand() < 0.85;
   const joined = EVENT_START + int(0, 7) * DAY + int(0, 10) * 60 * 60 * 1000;

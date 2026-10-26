@@ -6,6 +6,7 @@ import { useDebug } from "./useDebug";
 import { useCommunity } from "@/contexts/CommunityContext";
 import { Tables, Enums } from "@/integrations/supabase/types";
 import { mockConnections, mockProfiles } from "@/lib/mockData";
+import { DEMO } from "@/lib/demo";
 import { addConnectionSchema, updateConnectionNotesSchema, updateConnectionTypeSchema } from "@/lib/validation";
 
 export type Connection = Tables<"connections">;
@@ -29,7 +30,7 @@ export function useConnectedProfileIds() {
     queryKey: ["connected-profile-ids", user?.id, useMockData],
     queryFn: async () => {
       if (useMockData) {
-        const mockCurrentId = mockProfiles[0].id;
+        const mockCurrentId = DEMO.profileId;
         const ids = new Set<string>();
         mockConnections.forEach((c) => {
           if (c.from_user_id === mockCurrentId) ids.add(c.to_user_id);
@@ -56,7 +57,7 @@ export function useMyConnections() {
     queryKey: ["connections", currentProfile?.id, useMockData],
     queryFn: async () => {
       if (useMockData) {
-        const mockCurrentId = mockProfiles[0].id;
+        const mockCurrentId = DEMO.profileId;
         const connections: ConnectionWithProfile[] = mockConnections
           .filter((c) => c.from_user_id === mockCurrentId || c.to_user_id === mockCurrentId)
           .map((c) => {
@@ -127,7 +128,7 @@ export function useConnectionNotes(connectionId: string | undefined, enabled: bo
   return useQuery({
     queryKey: ["connection-notes", connectionId, useMockData],
     queryFn: async () => {
-      if (useMockData) return null;
+      if (useMockData) return mockConnections.find((c) => c.id === connectionId)?.notes ?? null;
       if (!connectionId) return null;
       const { data, error } = await supabase.rpc("get_connection_notes", { _connection_id: connectionId });
       if (error) return null;
@@ -153,15 +154,20 @@ export function useAddConnection() {
       const validated = validationResult.data;
 
       if (useMockData) {
-        console.log("[DEBUG] Would add connection:", validated);
-        return {
+        // Demo: keep in memory only
+        const now = new Date().toISOString();
+        const conn = {
           id: `mock-conn-${Date.now()}`,
-          from_user_id: mockProfiles[0].id,
+          from_user_id: DEMO.profileId,
           to_user_id: validated.toUserId,
           type: validated.type,
           notes: validated.notes || null,
-          created_at: new Date().toISOString(),
-        };
+          community_id: DEMO.communityId,
+          created_at: now,
+          updated_at: now,
+        } as Connection;
+        mockConnections.push(conn);
+        return conn;
       }
 
       if (!currentProfile) throw new Error("Not authenticated");
@@ -199,7 +205,8 @@ export function useRemoveConnection() {
   return useMutation({
     mutationFn: async (connectionId: string) => {
       if (useMockData) {
-        console.log("[DEBUG] Would remove connection:", connectionId);
+        const idx = mockConnections.findIndex((c) => c.id === connectionId);
+        if (idx >= 0) mockConnections.splice(idx, 1);
         return;
       }
 
@@ -234,7 +241,8 @@ export function useUpdateConnectionNotes() {
       const validated = validationResult.data;
 
       if (useMockData) {
-        console.log("[DEBUG] Would update connection notes:", validated);
+        const c = mockConnections.find((x) => x.id === validated.connectionId);
+        if (c) c.notes = validated.notes ?? null;
         return { id: validated.connectionId, notes: validated.notes };
       }
 
@@ -268,7 +276,8 @@ export function useUpdateConnectionType() {
       const validated = validationResult.data;
 
       if (useMockData) {
-        console.log("[DEBUG] Would update connection type:", validated);
+        const c = mockConnections.find((x) => x.id === validated.connectionId);
+        if (c) c.type = validated.type;
         return { id: validated.connectionId, type: validated.type };
       }
 
@@ -293,11 +302,7 @@ export function useUpdateConnectionType() {
 export function useIsAdmin() {
   return useQuery({
     queryKey: ["is-admin"],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("is_admin");
-      if (error) return false;
-      return data === true;
-    }
+    queryFn: async () => false,
   });
 }
 
