@@ -1,0 +1,277 @@
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* חיבורימות Design System - Connections Theme
+   Warm, inviting palette reflecting trust and human connection
+   Primary: Deep teal (trust, stability, growth)
+   Accent: Warm coral (humanity, warmth, energy)
+   Supporting: Soft sage, amber highlights
+*/
+
+@layer base {
+  :root {
+    /* Deep teal primary - trust, connection, stability */
+    --primary: 175 65% 36%;
+    --primary-foreground: 0 0% 100%;
+    
+    /* Warm coral accent - humanity, warmth, invitation */
+    --accent: 12 76% 61%;
+    --accent-foreground: 0 0% 100%;
+    
+    /* Warm cream background */
+    --background: 40 33% 98%;
+    --foreground: 200 20% 18%;
+    
+    --card: 0 0% 100%;
+    --card-foreground: 200 20% 18%;
+    
+    --popover: 0 0% 100%;
+    --popover-foreground: 200 20% 18%;
+    
+    --secondary: 175 30% 94%;
+    --secondary-foreground: 175 65% 28%;
+    
+    --muted: 40 20% 93%;
+    --muted-foreground: 200 12% 45%;
+    
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
+    
+    --border: 40 20% 88%;
+    --input: 40 20% 88%;
+    --ring: 175 65% 36%;
+    
+    --radius: 0.875rem;
+    
+    /* Sidebar - deep teal gradient */
+    --sidebar-background: 175 55% 14%;
+    --sidebar-foreground: 40 33% 96%;
+    --sidebar-primary: 12 76% 61%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 175 45% 20%;
+    --sidebar-accent-foreground: 40 33% 96%;
+    --sidebar-border: 175 40% 22%;
+    --sidebar-ring: 12 76% 61%;
+    
+    /* Semantic tokens */
+    --success: 158 64% 40%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 10%;
+    
+    /* Network visualization colors - harmonious with theme */
+    --node-default: 175 65% 36%;
+    --node-highlighted: 12 76% 61%;
+    --edge-default: 200 15% 75%;
+    --edge-active: 175 65% 45%;
+    
+    /* Supporting accent colors */
+    --sage: 140 30% 50%;
+    --amber: 38 92% 55%;
+    --slate: 200 18% 46%;
+  }
+  
+  .dark {
+    /* Deep teal primary - slightly brighter for dark mode */
+    --primary: 175 60% 48%;
+    --primary-foreground: 0 0% 100%;
+    
+    /* Warm coral accent */
+    --accent: 12 76% 65%;
+    --accent-foreground: 0 0% 100%;
+    
+    /* Deep slate background */
+    --background: 200 25% 8%;
+    --foreground: 40 20% 95%;
+    
+    --card: 200 22% 12%;
+    --card-foreground: 40 20% 95%;
+    
+    --popover: 200 22% 12%;
+    --popover-foreground: 40 20% 95%;
+    
+    --secondary: 175 25% 18%;
+    --secondary-foreground: 175 55% 70%;
+    
+    --muted: 200 20% 16%;
+    --muted-foreground: 200 12% 55%;
+    
+    --destructive: 0 68% 58%;
+    --destructive-foreground: 0 0% 100%;
+    
+    --border: 200 18% 20%;
+    --input: 200 18% 20%;
+    --ring: 175 60% 48%;
+    
+    --sidebar-background: 200 28% 6%;
+    --sidebar-foreground: 40 20% 95%;
+    --sidebar-primary: 12 76% 65%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 200 22% 14%;
+    --sidebar-accent-foreground: 40 20% 95%;
+    --sidebar-border: 200 18% 18%;
+    --sidebar-ring: 12 76% 65%;
+    
+    --sage: 140 30% 55%;
+    --amber: 38 92% 60%;
+    --slate: 200 18% 55%;
+  }
+  
+  * {
+    @apply border-border;
+  }
+  
+  html {
+    direction: rtl;
+  }
+  
+  body {
+    @apply bg-background text-foreground font-heebo antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply bg-card/75 backdrop-blur-xl border border-border/50;
+  }
+  
+  .glass-strong {
+    @apply bg-card/90 backdrop-blur-2xl border border-border/30;
+  }
+}
+
+@layer utilities {
+  /* Primary gradient: teal to sage - growth, connection */
+  .gradient-primary {
+    background: linear-gradient(135deg, hsl(175 65% 36%) 0%, hsl(158 64% 40%) 100%);
+  }
+  
+  /* Accent gradient: coral to amber - warmth, energy */
+  .gradient-accent {
+    background: linear-gradient(135deg, hsl(12 76% 61%) 0%, hsl(38 92% 55%) 100%);
+  }
+  
+  /* Subtle card gradient */
+  .gradient-card {
+    background: linear-gradient(180deg, hsl(var(--card)) 0%, hsl(40 25% 97%) 100%);
+  }
+  
+  /* Connection gradient: teal through coral - the bridge */
+  .gradient-connection {
+    background: linear-gradient(135deg, hsl(175 65% 36%) 0%, hsl(12 76% 61%) 100%);
+  }
+  
+  /* Sidebar gradient */
+  .gradient-sidebar {
+    background: linear-gradient(180deg, hsl(175 55% 16%) 0%, hsl(175 55% 10%) 100%);
+  }
+  
+  /* Mesh background - subtle, warm */
+  .gradient-mesh {
+    background: 
+      radial-gradient(at 30% 20%, hsl(175 65% 36% / 0.08) 0px, transparent 50%),
+      radial-gradient(at 80% 10%, hsl(12 76% 61% / 0.06) 0px, transparent 50%),
+      radial-gradient(at 0% 60%, hsl(140 30% 50% / 0.05) 0px, transparent 50%),
+      radial-gradient(at 90% 70%, hsl(38 92% 55% / 0.04) 0px, transparent 50%),
+      hsl(var(--background));
+  }
+  
+  /* Shadows */
+  .shadow-soft {
+    box-shadow: 0 4px 24px -4px hsl(175 65% 36% / 0.10);
+  }
+  
+  .shadow-glow {
+    box-shadow: 0 0 32px hsl(12 76% 61% / 0.20);
+  }
+  
+  .shadow-glow-primary {
+    box-shadow: 0 8px 32px hsl(175 65% 36% / 0.25);
+  }
+  
+  .shadow-elevated {
+    box-shadow: 
+      0 0 0 1px hsl(var(--border) / 0.5),
+      0 2px 4px hsl(200 20% 18% / 0.04),
+      0 8px 24px hsl(175 65% 36% / 0.06);
+  }
+  
+  /* Text gradients */
+  .text-gradient {
+    background: linear-gradient(135deg, hsl(175 65% 36%) 0%, hsl(175 65% 28%) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  
+  .text-gradient-warm {
+    background: linear-gradient(135deg, hsl(12 76% 61%) 0%, hsl(38 92% 55%) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  
+  .text-gradient-connection {
+    background: linear-gradient(135deg, hsl(175 65% 36%) 0%, hsl(12 76% 61%) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  
+  .border-gradient {
+    border: 2px solid transparent;
+    background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+                linear-gradient(135deg, hsl(175 65% 36%), hsl(12 76% 61%)) border-box;
+  }
+  
+  .animate-gradient {
+    background-size: 200% 200%;
+    animation: gradient-shift 8s ease infinite;
+  }
+  
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+  
+  .animate-pulse-glow {
+    animation: pulse-glow 2.5s ease-in-out infinite;
+  }
+  
+  @keyframes gradient-shift {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  
+  @keyframes pulse-glow {
+    0%, 100% { 
+      box-shadow: 0 0 16px hsl(175 65% 36% / 0.25);
+    }
+    50% { 
+      box-shadow: 0 0 28px hsl(12 76% 61% / 0.35);
+    }
+  }
+  
+  @keyframes slide-up-fade {
+    0% {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  
+  .animate-slide-up-fade {
+    animation: slide-up-fade 0.3s ease-out forwards;
+  }
+}
