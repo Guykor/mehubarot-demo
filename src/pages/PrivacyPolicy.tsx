@@ -9,7 +9,7 @@ export default function PrivacyPolicy() {
         <div className="flex justify-between items-center">
           <h1 className="text-3xl font-bold text-gradient">מדיניות פרטיות</h1>
           <Button variant="ghost" size="sm" asChild>
-            <Link to="/auth"><ArrowRight className="h-4 w-4 ml-1" /> חזרה</Link>
+            <Link to="/"><ArrowRight className="h-4 w-4 ml-1" /> חזרה</Link>
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">עדכון אחרון: יוני 2026</p>

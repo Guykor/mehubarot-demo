@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Calendar } from "lucide-react";
+import { DEFAULT_COHORT_ID } from "@/lib/mockData";
 
 export function CohortSelector() {
   const { data: userCohorts, isLoading } = useUserCohorts();
@@ -17,7 +18,7 @@ export function CohortSelector() {
   // Auto-select initial cohort if nothing is selected
   useEffect(() => {
     if (!selectedCohortId && userCohorts && userCohorts.length > 0) {
-      const initialCohort = userCohorts.find(c => c.is_initial);
+      const initialCohort = userCohorts.find(c => c.id === DEFAULT_COHORT_ID) || userCohorts.find(c => c.is_initial);
       if (initialCohort) {
         setSelectedCohortId(initialCohort.id);
       } else {
@@ -31,7 +32,7 @@ export function CohortSelector() {
     if (selectedCohortId && userCohorts && userCohorts.length > 0) {
       const isValidSelection = userCohorts.some(c => c.id === selectedCohortId);
       if (!isValidSelection) {
-        const initialCohort = userCohorts.find(c => c.is_initial);
+        const initialCohort = userCohorts.find(c => c.id === DEFAULT_COHORT_ID) || userCohorts.find(c => c.is_initial);
         setSelectedCohortId(initialCohort?.id || userCohorts[0].id);
       }
     }
