@@ -24,6 +24,7 @@ export type Database = {
           start_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           created_at?: string
@@ -72,6 +73,7 @@ export type Database = {
           welcome_subtitle: string | null
           welcome_title: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -124,11 +126,12 @@ export type Database = {
           is_active: boolean
           key: string
           label: string
-          options: Json
+          options: NonNullable<Json>
           order_index: number
           required: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           canonicalize?: boolean
           community_id: string
@@ -140,7 +143,7 @@ export type Database = {
           is_active?: boolean
           key: string
           label: string
-          options?: Json
+          options?: NonNullable<Json>
           order_index?: number
           required?: boolean
           updated_at?: string
@@ -156,7 +159,7 @@ export type Database = {
           is_active?: boolean
           key?: string
           label?: string
-          options?: Json
+          options?: NonNullable<Json>
           order_index?: number
           required?: boolean
           updated_at?: string
@@ -171,6 +174,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           created_at?: string
@@ -204,6 +208,7 @@ export type Database = {
           is_seed: boolean
           tag: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           community_id: string
@@ -233,6 +238,7 @@ export type Database = {
           type: Database["public"]["Enums"]["connection_type"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           created_at?: string
@@ -289,6 +295,7 @@ export type Database = {
           subject: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           created_at?: string
@@ -333,6 +340,7 @@ export type Database = {
           type: Database["public"]["Enums"]["notification_type"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_profile_id?: string | null
           community_id: string
@@ -381,6 +389,7 @@ export type Database = {
           joined_at: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           cohort_id: string
           community_id: string
@@ -432,6 +441,7 @@ export type Database = {
           value: Json | null
           value_canonical: string | null
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           created_at?: string
@@ -475,6 +485,7 @@ export type Database = {
           source_field_key: string | null
           tag: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           confidence?: number | null
@@ -524,6 +535,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           can_offer?: string | null
@@ -587,6 +599,7 @@ export type Database = {
           requested_at: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           id?: string
@@ -612,6 +625,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -638,6 +652,7 @@ export type Database = {
           type: Database["public"]["Enums"]["connection_type"] | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           community_id?: string | null
           created_at?: string | null
@@ -690,14 +705,17 @@ export type Database = {
           user_id: string
         }[]
       }
-      can_use_debug: { Args: never; Returns: boolean }
-      current_community_id: { Args: never; Returns: string }
+      can_use_debug: { Args: Record<PropertyKey, never>; Returns: boolean }
+      current_community_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       enqueue_tag_extraction: {
         Args: { _community_id: string; _profile_id: string }
         Returns: undefined
       }
       get_active_cohort: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           end_date: string
           id: string
@@ -742,7 +760,7 @@ export type Database = {
         }[]
       }
       get_profiles_directory: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_url: string
           can_offer: string
@@ -794,7 +812,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_community_admin: {
         Args: { _community_id: string; _user_id: string }
         Returns: boolean
