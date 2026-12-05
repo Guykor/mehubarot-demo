@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, UserPlus, MapPin, Briefcase } from "lucide-react";
 import { AddConnectionSheet } from "@/components/AddConnectionSheet";
+import { ConnectionRequestsCard } from "@/components/ConnectionRequestsCard";
 import { NetworkGraph } from "@/components/NetworkGraph";
 import { useMyConnections, ConnectionWithProfile, useIsAdmin, useConnectedProfileIds } from "@/hooks/useConnections";
 import { useCurrentProfile, useFullProfile } from "@/hooks/useProfile";
@@ -83,7 +84,7 @@ function ProfileDialog({ profile, open, onOpenChange, isAdmin, currentProfileId,
             actionButton={showAddButton ? (
               <Button onClick={onAddConnectionClick} className="w-full gradient-primary text-primary-foreground">
                 <UserPlus className="h-4 w-4 ml-2" />
-                הוספת חיבור
+                שליחת בקשת חיבור
               </Button>
             ) : undefined}
           />
@@ -112,12 +113,15 @@ function PersonPreview({ connection, currentProfile, onConnectionClick }: Person
   // Build the connection data for the dialog
   const connectionData: ConnectionData = {
     id: connection.id,
-    fromProfile: currentProfile,
-    toProfile: profile,
+    fromProfile: connection.from_user_id === currentProfile?.id ? currentProfile : profile,
+    toProfile: connection.to_user_id === currentProfile?.id ? currentProfile : profile,
     type: connection.type as ConnectionType,
     notes: connection.notes,
     created_at: connection.created_at,
     updated_at: connection.updated_at,
+    status: connection.status,
+    responded_at: connection.responded_at,
+    notes_author_id: connection.notes_author_id,
   };
 
   return (
@@ -197,6 +201,11 @@ export default function MyNetwork() {
   };
 
   // Group connections by type
+  const approvedConnections = useMemo(
+    () => connections.filter((connection) => connection.status === "approved"),
+    [connections],
+  );
+
   const connectionsByType = useMemo(() => {
     const grouped: Record<ConnectionType, ConnectionWithProfile[]> = {
       want_to_talk: [],
@@ -205,7 +214,7 @@ export default function MyNetwork() {
       no_followup: [],
     };
 
-    connections.forEach((conn) => {
+    approvedConnections.forEach((conn) => {
       const type = conn.type as ConnectionType;
       if (grouped[type]) {
         grouped[type].push(conn);
@@ -213,7 +222,7 @@ export default function MyNetwork() {
     });
 
     return grouped;
-  }, [connections]);
+  }, [approvedConnections]);
 
   const connectionTypeOrder: ConnectionType[] = ["collaborated", "talked_continue", "want_to_talk", "no_followup"];
 
@@ -236,17 +245,19 @@ export default function MyNetwork() {
               <Users className="h-6 w-6 text-primary" />
               הרשת שלי
             </h1>
-            <p className="mt-1 text-muted-foreground">{connections.length} חיבורים</p>
+            <p className="mt-1 text-muted-foreground">{approvedConnections.length} חיבורים מאושרים</p>
           </div>
           <AddConnectionSheet
             trigger={
               <Button className="gradient-primary text-primary-foreground">
                 <UserPlus className="h-4 w-4 ml-2" />
-                חיבור חדש
+                בקשת חיבור חדשה
               </Button>
             }
           />
         </div>
+
+        <ConnectionRequestsCard />
 
         {connections.length === 0 ? (
           <Card className="shadow-soft animate-fade-in">
@@ -260,7 +271,7 @@ export default function MyNetwork() {
                 trigger={
                   <Button className="gradient-primary text-primary-foreground">
                     <UserPlus className="h-4 w-4 ml-2" />
-                    הוספת חיבור ראשון
+                    שליחת בקשת חיבור ראשון
                   </Button>
                 }
               />

@@ -7,8 +7,9 @@ import { Users, Network, TrendingUp, Sparkles, UserPlus, Zap, X, RefreshCw } fro
 import { Link } from "react-router-dom";
 import { occupationLabels } from "@/types";
 import { useCurrentProfile } from "@/hooks/useProfile";
-import { useMyConnections, useAllConnections } from "@/hooks/useConnections";
+import { useMyConnections } from "@/hooks/useConnections";
 import { AddConnectionSheet } from "@/components/AddConnectionSheet";
+import { ConnectionRequestsCard } from "@/components/ConnectionRequestsCard";
 import { ProfileViewDialog, useProfileDialog } from "@/components/ProfileViewDialog";
 import { useSelectedCohort } from "@/hooks/useSelectedCohort";
 import { useProfilesInCohort, useConnectionsInCohort } from "@/hooks/useCohorts";
@@ -36,8 +37,13 @@ export default function Home() {
   // Filter my connections to only those in the current cohort
   const myConnectionsInCohort = useMemo(() => {
     const profileIdsInCohort = new Set(profiles.map(p => p.id));
-    return myConnections.filter(c => profileIdsInCohort.has(c.profile?.id));
+    return myConnections.filter(c => c.status === "approved" && profileIdsInCohort.has(c.profile?.id));
   }, [myConnections, profiles]);
+
+  const approvedCohortConnections = useMemo(
+    () => cohortConnections.filter((connection) => connection.status === "approved"),
+    [cohortConnections],
+  );
 
   const stats = [
     {
@@ -49,7 +55,7 @@ export default function Home() {
     },
     {
       label: "חיבורים ברשת",
-      value: cohortConnections.length,
+      value: approvedCohortConnections.length,
       icon: Network,
       gradient: "from-accent to-amber",
       shadow: "shadow-glow",
@@ -85,7 +91,7 @@ export default function Home() {
     // Find second-order connections (friends of friends)
     const secondOrderConnectionIds = new Set<string>();
     myConnectionsInCohort.forEach(myConn => {
-      cohortConnections.forEach((conn: any) => {
+      approvedCohortConnections.forEach((conn: any) => {
         const otherId =
           conn.from_user_id === myConn.profile?.id ? conn.to_user_id :
           conn.to_user_id === myConn.profile?.id ? conn.from_user_id : null;
@@ -122,7 +128,7 @@ export default function Home() {
         return { profile, score };
       })
       .sort((a, b) => b.score - a.score);
-  }, [profiles, currentProfile, myConnectionsInCohort, cohortConnections, tagsMap]);
+  }, [profiles, currentProfile, myConnectionsInCohort, approvedCohortConnections, tagsMap]);
 
   // Track previously visible profile IDs for animation
   const prevVisibleIdsRef = useRef<Set<string>>(new Set());
@@ -230,7 +236,7 @@ export default function Home() {
               trigger={
                 <Button className="w-full h-auto py-3 sm:py-4 gradient-primary text-primary-foreground flex flex-col items-center gap-2 rounded-xl shadow-glow-primary hover:shadow-glow transition-all duration-300 hover:scale-[1.02]">
                   <UserPlus className="h-5 w-5 sm:h-6 sm:w-6" />
-                  <span className="text-xs sm:text-sm font-semibold">הוספת חיבור</span>
+                  <span className="text-xs sm:text-sm font-semibold">שליחת בקשת חיבור</span>
                 </Button>
               }
             />
@@ -242,6 +248,8 @@ export default function Home() {
             </Link>
           </CardContent>
         </Card>
+
+        <ConnectionRequestsCard />
 
         {/* Suggested Connections */}
         <Card className="glass shadow-elevated animate-fade-in overflow-hidden" style={{ animationDelay: "400ms" }}>

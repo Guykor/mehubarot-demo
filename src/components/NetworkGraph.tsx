@@ -1,7 +1,7 @@
 import { useCallback, useRef, useMemo, useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import ForceGraph2D, { ForceGraphMethods } from "react-force-graph-2d";
-import { ConnectionWithProfile } from "@/hooks/useConnections";
+import { ConnectionWithProfile, type ConnectionStatus } from "@/hooks/useConnections";
 import { Profile, ProfileDirectory } from "@/hooks/useProfile";
 import { ConnectionType, connectionTypeLabels, occupationLabels, OccupationField } from "@/types";
 
@@ -41,6 +41,9 @@ interface NetworkGraphProps {
     type: string;
     notes?: string | null;
     created_at?: string;
+    status: ConnectionStatus;
+    responded_at?: string | null;
+    notes_author_id?: string | null;
     fromProfile?: BaseProfile;
     toProfile?: BaseProfile;
   }>; // All connections for full network view
@@ -53,6 +56,9 @@ interface NetworkGraphProps {
     type: ConnectionType;
     notes?: string | null;
     created_at?: string;
+    status?: ConnectionStatus;
+    responded_at?: string | null;
+    notes_author_id?: string | null;
   }) => void;
   className?: string;
 }
@@ -79,6 +85,9 @@ interface GraphLink {
   connectionId?: string;
   notes?: string | null;
   created_at?: string;
+  status?: ConnectionStatus;
+  responded_at?: string | null;
+  notes_author_id?: string | null;
   fromProfile?: BaseProfile;
   toProfile?: BaseProfile;
   // Mutual connection data
@@ -264,7 +273,7 @@ export function NetworkGraph({ connections, currentProfile, allProfiles, allConn
 
       // Add all connections as links - each connection is already bidirectional
       if (allConnections) {
-        allConnections.forEach((conn) => {
+        allConnections.filter((conn) => conn.status !== "declined").forEach((conn) => {
           const connType = conn.type as ConnectionType;
           if (!selectedConnectionTypes.has(connType)) return;
           if (!conn.fromProfile || !conn.toProfile) return;
@@ -295,6 +304,9 @@ export function NetworkGraph({ connections, currentProfile, allProfiles, allConn
             connectionId: conn.id,
             notes: conn.notes,
             created_at: conn.created_at,
+            status: conn.status,
+            responded_at: conn.responded_at,
+            notes_author_id: conn.notes_author_id,
             fromProfile,
             toProfile,
             isMutual: false,
@@ -321,7 +333,7 @@ export function NetworkGraph({ connections, currentProfile, allProfiles, allConn
       }
 
       // Add connected profiles and links
-      connections.forEach((conn) => {
+      connections.filter((conn) => conn.status !== "declined").forEach((conn) => {
         const profile = conn.profile;
         if (!profile) return;
 
@@ -356,6 +368,12 @@ export function NetworkGraph({ connections, currentProfile, allProfiles, allConn
             type: connType,
             color: connectionColors[connType] || "#6b7280",
             width: 2,
+            connectionId: conn.id,
+            notes: conn.notes,
+            created_at: conn.created_at,
+            status: conn.status,
+            responded_at: conn.responded_at,
+            notes_author_id: conn.notes_author_id,
           });
         }
       });
@@ -419,6 +437,9 @@ export function NetworkGraph({ connections, currentProfile, allProfiles, allConn
         type: link.type,
         notes: link.notes,
         created_at: link.created_at,
+        status: link.status,
+        responded_at: link.responded_at,
+        notes_author_id: link.notes_author_id,
       });
     } else {
       setSelectedLink(link);
@@ -535,8 +556,10 @@ export function NetworkGraph({ connections, currentProfile, allProfiles, allConn
         ctx.lineTo(target.x, target.y!);
         ctx.strokeStyle = link.color;
         ctx.lineWidth = link.width;
-        ctx.globalAlpha = 0.6;
+        ctx.globalAlpha = link.status === "pending" ? 0.22 : 0.6;
+        if (link.status === "pending") ctx.setLineDash([5, 5]);
         ctx.stroke();
+        ctx.setLineDash([]);
       }
       ctx.globalAlpha = 1;
     },
@@ -969,7 +992,8 @@ export function NetworkGraph({ connections, currentProfile, allProfiles, allConn
       {/* Stats */}
       <div ref={bottomRightOverlayRef} className="absolute bottom-4 right-4 z-10 glass rounded-lg px-3 py-2 text-xs">
         <span className="text-muted-foreground">
-          {graphData.nodes.length} משתתפים • {graphData.links.length} חיבורים
+          {graphData.nodes.length} משתתפים • {graphData.links.filter((link) => link.status === "approved").length} חיבורים
+          {graphData.links.some((link) => link.status === "pending") && ` • ${graphData.links.filter((link) => link.status === "pending").length} ממתינים`}
         </span>
       </div>
 
@@ -1057,9 +1081,12 @@ export function NetworkGraph({ connections, currentProfile, allProfiles, allConn
             <div className="space-y-3 text-sm">
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">סוג חיבור:</span>
-                <Badge style={{ backgroundColor: selectedLink?.color }}>
-                  {selectedLink?.type && connectionTypeLabels[selectedLink.type]}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  {selectedLink?.status === "pending" && <Badge variant="secondary">ממתין לאישור</Badge>}
+                  <Badge style={{ backgroundColor: selectedLink?.color }}>
+                    {selectedLink?.type && connectionTypeLabels[selectedLink.type]}
+                  </Badge>
+                </div>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">מ:</span>

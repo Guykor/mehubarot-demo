@@ -1,7 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MapPin, Gift, Search, Building2, Mail, Phone, Link2, UserX, Copy, Check } from "lucide-react";
+import { MapPin, Gift, Search, Building2, Mail, Phone, Link2, UserX, Copy, Check, LockKeyhole } from "lucide-react";
 import { occupationLabels, OccupationField } from "@/types";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -169,6 +169,12 @@ export function ProfileCard({
               <span>{profile.city}</span>
             </div>
           )}
+          {!showContactInfo && connectionStatus !== "self" && (
+            <div className="flex items-center gap-2 rounded-lg border border-border/50 bg-muted/40 p-3 text-xs text-muted-foreground">
+              <LockKeyhole className="h-4 w-4 shrink-0" />
+              <span>פרטי הקשר נפתחים לאחר אישור חיבור</span>
+            </div>
+          )}
           {showContactInfo && (
             <>
               {profile.email && (
@@ -271,6 +277,12 @@ export function ProfileCard({
           </div>
         )}
 
+        {!showContactInfo && connectionStatus !== "self" && (
+          <div className="flex items-center gap-2 rounded-lg border border-border/50 bg-muted/40 p-3 text-sm text-muted-foreground">
+            <LockKeyhole className="h-4 w-4 shrink-0" />
+            <span>פרטי הקשר נפתחים לאחר אישור חיבור</span>
+          </div>
+        )}
         {showContactInfo && (
           <>
             {profile.email && (

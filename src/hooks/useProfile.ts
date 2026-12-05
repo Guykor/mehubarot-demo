@@ -3,17 +3,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 import { useDebug } from "./useDebug";
 import { Tables, TablesUpdate, Enums } from "@/integrations/supabase/types";
-import { mockProfiles, mockProfilesDirectory, mockConnections } from "@/lib/mockData";
+import { mockProfiles, mockProfilesDirectory, canSeeMockContact } from "@/lib/mockData";
 import { DEMO } from "@/lib/demo";
 
 // Demo privacy rule: email/phone only for self and direct connections.
 export function demoCanSeeContact(profileId: string): boolean {
-  if (profileId === DEMO.profileId) return true;
-  return mockConnections.some(
-    (c) =>
-      (c.from_user_id === DEMO.profileId && c.to_user_id === profileId) ||
-      (c.to_user_id === DEMO.profileId && c.from_user_id === profileId)
-  );
+  return canSeeMockContact(DEMO.profileId, profileId);
 }
 function withDemoPrivacy(p: Profile): Profile {
   return demoCanSeeContact(p.id) ? { ...p } : { ...p, email: null as any, phone: null };

@@ -57,11 +57,13 @@ export default function Analytics() {
     const profileLookup = new Map(allProfilesRaw.map((p) => [p.id, p]));
 
     // Enrich connections with profile data
-    const enrichedConnections = allConnectionsRaw.map((conn: any) => ({
-      ...conn,
-      fromProfile: profileLookup.get(conn.from_user_id),
-      toProfile: profileLookup.get(conn.to_user_id),
-    }));
+    const enrichedConnections = allConnectionsRaw
+      .filter((conn: any) => conn.status === "approved")
+      .map((conn: any) => ({
+        ...conn,
+        fromProfile: profileLookup.get(conn.from_user_id),
+        toProfile: profileLookup.get(conn.to_user_id),
+      }));
 
     if (!selectedCohortId) return enrichedConnections;
 

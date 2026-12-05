@@ -88,7 +88,7 @@ function ProfileDialog({ profile, open, onOpenChange, isAdmin, currentProfileId,
                 className="w-full gradient-primary text-primary-foreground"
               >
                 <UserPlus className="h-4 w-4 ml-2" />
-                הוספת חיבור
+                שליחת בקשת חיבור
               </Button>
             ) : undefined}
           />
@@ -117,7 +117,7 @@ function ConnectionPairPreview({ connection, onConnectionClick }: ConnectionPair
   return (
     <button
       onClick={() => onConnectionClick(connection)}
-      className="flex items-center gap-1.5 md:gap-2 p-2 md:p-3 rounded-lg bg-background/50 hover:bg-background/80 transition-colors w-full cursor-pointer overflow-x-auto"
+      className={`flex items-center gap-1.5 md:gap-2 p-2 md:p-3 rounded-lg bg-background/50 hover:bg-background/80 transition-colors w-full cursor-pointer overflow-x-auto ${connection.status === "pending" ? "opacity-55" : ""}`}
     >
       <div className="flex items-center gap-1 shrink-0">
         <Avatar className="h-6 w-6 md:h-8 md:w-8">
@@ -128,6 +128,7 @@ function ConnectionPairPreview({ connection, onConnectionClick }: ConnectionPair
         </Avatar>
         <span className="text-xs md:text-sm whitespace-nowrap">{fromProfile.full_name}</span>
       </div>
+      {connection.status === "pending" && <Badge variant="secondary" className="shrink-0 text-[10px]">ממתין</Badge>}
       <Link2 className="h-3 w-3 md:h-4 md:w-4 text-muted-foreground shrink-0" />
       <div className="flex items-center gap-1 shrink-0">
         <Avatar className="h-6 w-6 md:h-8 md:w-8">
@@ -235,6 +236,9 @@ export default function NetworkView() {
         notes: conn.notes,
         created_at: conn.created_at,
         updated_at: conn.updated_at,
+        status: conn.status,
+        responded_at: conn.responded_at,
+        notes_author_id: conn.notes_author_id,
       };
       
       if (grouped[conn.type as ConnectionType]) {
@@ -255,6 +259,9 @@ export default function NetworkView() {
       notes: conn.notes,
       created_at: conn.created_at,
       updated_at: conn.updated_at,
+      status: conn.status,
+      responded_at: conn.responded_at,
+      notes_author_id: conn.notes_author_id,
       community_id: conn.community_id,
       profile: conn.toProfile,
       fromProfile: conn.fromProfile,
@@ -278,14 +285,17 @@ export default function NetworkView() {
       notes: conn.notes,
       created_at: conn.created_at,
       updated_at: conn.updated_at,
+      status: conn.status,
+      responded_at: conn.responded_at,
+      notes_author_id: conn.notes_author_id,
     };
   };
 
   // Calculate insights based on all profiles and connections
   const insights = useMemo(() => {
     const totalProfiles = allProfiles.length;
-    const totalConnections = allConnectionsData.length;
-    const myConnectionsCount = myConnections.length;
+    const totalConnections = allConnectionsData.filter((connection) => connection.status === "approved").length;
+    const myConnectionsCount = myConnections.filter((connection) => connection.status === "approved").length;
     
     const uniqueCities = new Set(allProfiles.map(p => p.city).filter(Boolean)).size;
 
@@ -384,6 +394,9 @@ export default function NetworkView() {
                     toProfile: conn.toProfile,
                     notes: conn.notes,
                     created_at: conn.created_at,
+                    status: conn.status,
+                    responded_at: conn.responded_at,
+                    notes_author_id: conn.notes_author_id,
                   });
                 }
               }}

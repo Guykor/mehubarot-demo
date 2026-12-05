@@ -26,9 +26,10 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { useUpdateConnectionNotes, useUpdateConnectionType, useIsConnectedToProfile, useRemoveConnection, useConnectionNotes } from "@/hooks/useConnections";
+import { useUpdateConnectionNotes, useUpdateConnectionType, useIsConnectedToProfile, useRemoveConnection, useConnectionNotes, type ConnectionStatus } from "@/hooks/useConnections";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { AddConnectionSheet } from "@/components/AddConnectionSheet";
 import { useFullProfile } from "@/hooks/useProfile";
@@ -50,6 +51,9 @@ export interface ConnectionData {
   notes?: string | null;
   created_at?: string;
   updated_at?: string;
+  status?: ConnectionStatus;
+  responded_at?: string | null;
+  notes_author_id?: string | null;
 }
 
 export interface ConnectionDialogProps {
@@ -80,8 +84,8 @@ export function ConnectionDialog({ connection, open, onOpenChange, currentProfil
   const isPartOfConnection = isFromUser || isToUser;
 
   // Determine if contact info should be shown for each profile
-  const showFromProfileContact = isAdmin || isPartOfConnection || isConnectedToProfile(connection?.fromProfile?.id);
-  const showToProfileContact = isAdmin || isPartOfConnection || isConnectedToProfile(connection?.toProfile?.id);
+  const showFromProfileContact = isAdmin || isConnectedToProfile(connection?.fromProfile?.id);
+  const showToProfileContact = isAdmin || isConnectedToProfile(connection?.toProfile?.id);
 
   // Fetch full profiles with contact info when needed
   const { data: fullFromProfile, isLoading: fromLoading } = useFullProfile(
@@ -94,7 +98,9 @@ export function ConnectionDialog({ connection, open, onOpenChange, currentProfil
   );
 
   // Notes are author-only at the DB level — fetch via RPC only for the author (from_user) or admins.
-  const canViewNotes = !!(isAdmin || isFromUser);
+  const canViewNotes = !!(isAdmin || (connection?.notes_author_id
+    ? connection.notes_author_id === currentProfileId
+    : isFromUser));
   const { data: fetchedNotes } = useConnectionNotes(connection?.id, !!(connection?.id && canViewNotes));
 
   if (!connection) return null;
@@ -221,7 +227,7 @@ export function ConnectionDialog({ connection, open, onOpenChange, currentProfil
                 className="text-xs h-7 px-2"
               >
                 <UserPlus className="h-3 w-3 ml-1" />
-                הוספת חיבור
+                שליחת בקשת חיבור
               </Button>
             ) : undefined}
           />
@@ -360,6 +366,7 @@ export function ConnectionDialog({ connection, open, onOpenChange, currentProfil
   const titleContent = (
     <div className="flex items-center gap-3">
       <div className={`w-3 h-3 rounded-full ${connectionTypeColors[type]}`} />
+      {connection.status === "pending" && <Badge variant="secondary">ממתין לאישור</Badge>}
       {isEditingType ? (
         <div className="flex items-center gap-2">
           <select

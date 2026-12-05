@@ -29,7 +29,12 @@ export function Layout({ children }: LayoutProps) {
     <div className="min-h-screen gradient-mesh relative">
       <ParticleBackground />
       <div className="sticky top-0 z-[60] w-full bg-accent text-accent-foreground text-center text-xs font-medium py-1" role="note">
-        דמו – נתונים לדוגמה
+        <p>דמו – נתונים לדוגמה</p>
+        {location.pathname === "/" && (
+          <p className="border-t border-accent-foreground/15 mt-1 pt-1 text-[11px] font-normal">
+            זו גרסת הדגמה: נסו לשלוח בקשת חיבור ולאשר בקשה שהתקבלה
+          </p>
+        )}
       </div>
       {/* Mobile Header */}
       <header className="sticky top-0 z-50 glass-strong md:hidden">

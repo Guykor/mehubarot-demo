@@ -281,7 +281,13 @@ export function useConnectionsInCohort(cohortId?: string | null) {
         p_cohort_id: cohortId
       });
       if (error) throw error;
-      return data;
+      return (data || []).map((connection) => ({
+        ...connection,
+        community_id: "",
+        status: "approved" as const,
+        responded_at: null,
+        notes_author_id: connection.from_user_id,
+      }));
     },
     enabled: !!cohortId
   });

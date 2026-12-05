@@ -71,25 +71,6 @@ export function AddConnectionSheet({ trigger, open, onOpenChange, preSelectedPro
     }
   }, [open, preSelectedProfileId]);
 
-  // Track connections by profile ID - distinguishing between "I created" and "they created to me"
-  const connectionMap = useMemo(() => {
-    const map = new Map<string, { iCreated: boolean; theyCreated: boolean; theirType?: ConnectionType }>();
-    connections.forEach((c) => {
-      const otherProfileId = c.profile.id;
-      const existing = map.get(otherProfileId) || { iCreated: false, theyCreated: false };
-      
-      // Check if I created this connection or they did
-      if (c.from_user_id === currentProfile?.id) {
-        existing.iCreated = true;
-      } else {
-        existing.theyCreated = true;
-        existing.theirType = c.type;
-      }
-      map.set(otherProfileId, existing);
-    });
-    return map;
-  }, [connections, currentProfile?.id]);
-
   const connectedUserIds = useMemo(() => {
     return new Set(connections.map((c) => c.profile.id));
   }, [connections]);
@@ -110,17 +91,6 @@ export function AddConnectionSheet({ trigger, open, onOpenChange, preSelectedPro
       );
     });
   }, [profiles, currentProfile, search, selectedCohortId, cohortProfileIds]);
-
-  // Check if I already created a connection to this user
-  const hasMyConnectionTo = (userId: string) => {
-    return connectionMap.get(userId)?.iCreated || false;
-  };
-
-  // Check if they already created a connection to me (reverse connection)
-  const hasTheirConnectionToMe = (userId: string) => {
-    const conn = connectionMap.get(userId);
-    return conn?.theyCreated ? { exists: true, type: conn.theirType } : { exists: false };
-  };
 
   const isAlreadyConnected = (userId: string) => {
     return connectedUserIds.has(userId);
@@ -144,15 +114,15 @@ export function AddConnectionSheet({ trigger, open, onOpenChange, preSelectedPro
       });
       const user = profiles.find((u) => u.id === selectedUserId);
       toast({
-        title: "חיבור נוסף בהצלחה!",
-        description: `נוסף חיבור עם ${user?.full_name}`,
+        title: "בקשת החיבור נשלחה",
+        description: `בקשת החיבור נשלחה ל${user?.full_name}`,
       });
       resetState();
       onOpenChange?.(false);
     } catch (error) {
       toast({
         title: "שגיאה",
-        description: "לא ניתן להוסיף את החיבור",
+        description: error instanceof Error ? error.message : "לא ניתן לשלוח את בקשת החיבור",
         variant: "destructive",
       });
     }
@@ -175,16 +145,18 @@ export function AddConnectionSheet({ trigger, open, onOpenChange, preSelectedPro
   };
 
   const selectedUserName = profiles.find((u) => u.id === selectedUserId)?.full_name;
-  const reverseConn = selectedUserId ? hasTheirConnectionToMe(selectedUserId) : { exists: false };
+  const selectedExistingConnection = selectedUserId
+    ? connections.find((connection) => connection.profile.id === selectedUserId)
+    : undefined;
   const selectedUserInCohort = selectedUserId ? isInSelectedCohort(selectedUserId) : true;
 
   const connectionDialog = (
     <Dialog open={dialogOpen} onOpenChange={handleDialogClose}>
       <DialogContent dir="rtl" className="text-right">
         <DialogHeader className="text-right">
-          <DialogTitle className="text-right">סוג החיבור</DialogTitle>
+          <DialogTitle className="text-right">שליחת בקשת חיבור</DialogTitle>
           <DialogDescription className="text-right">
-            בחר את סוג הקשר עם {selectedUserName}
+            בחר את סוג הקשר עם {selectedUserName}. פרטי הקשר יפתחו לאחר אישור הבקשה.
           </DialogDescription>
         </DialogHeader>
         
@@ -198,11 +170,13 @@ export function AddConnectionSheet({ trigger, open, onOpenChange, preSelectedPro
           </div>
         )}
         
-        {/* Show message if they already connected to us */}
-        {reverseConn.exists && reverseConn.type && (
-          <div className="flex items-center gap-2 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-sm">
-            <span className="text-blue-600 dark:text-blue-400">
-              💡 {selectedUserName} כבר יצר/ה איתך חיבור מסוג "{connectionTypeLabels[reverseConn.type]}". הוספת חיבור תיצור חיבור הדדי.
+        {selectedExistingConnection && (
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border text-sm text-muted-foreground">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>
+              {selectedExistingConnection.status === "pending"
+                ? "כבר קיימת בקשת חיבור ממתינה עם המשתתף הזה."
+                : "כבר קיים חיבור מאושר עם המשתתף הזה."}
             </span>
           </div>
         )}
@@ -249,10 +223,10 @@ export function AddConnectionSheet({ trigger, open, onOpenChange, preSelectedPro
 
         <Button
           onClick={handleAddConnection}
-          disabled={addConnection.isPending || (selectedCohortId && !selectedUserInCohort)}
+          disabled={addConnection.isPending || !!selectedUserId && isAlreadyConnected(selectedUserId) || (selectedCohortId && !selectedUserInCohort)}
           className="w-full mt-4 gradient-primary text-primary-foreground"
         >
-          {addConnection.isPending ? "מוסיף..." : "הוספת חיבור"}
+          {addConnection.isPending ? "שולח..." : "שליחת בקשת חיבור"}
           <ArrowLeft className="mr-2 h-4 w-4" />
         </Button>
       </DialogContent>
@@ -269,9 +243,9 @@ export function AddConnectionSheet({ trigger, open, onOpenChange, preSelectedPro
       <SheetHeader>
         <SheetTitle className="flex items-center gap-2">
           <UserPlus className="h-5 w-5 text-primary" />
-          הוספת חיבור חדש
+          שליחת בקשת חיבור
         </SheetTitle>
-        <SheetDescription>חפש משתתפים והוסף אותם לרשת שלך</SheetDescription>
+        <SheetDescription>חפש משתתפים ושלח בקשת חיבור לאישור</SheetDescription>
       </SheetHeader>
 
       <div className="mt-6 space-y-4">
@@ -317,8 +291,10 @@ export function AddConnectionSheet({ trigger, open, onOpenChange, preSelectedPro
               </div>
               <div className="shrink-0 ml-2">
                 {isAlreadyConnected(profile.id) ? (
-                  <Badge variant="outline" className="text-success border-success">
-                    מחוברים
+                  <Badge variant="outline" className="text-muted-foreground">
+                    {connections.find((connection) => connection.profile.id === profile.id)?.status === "pending"
+                      ? "בקשה ממתינה"
+                      : "מחוברים"}
                   </Badge>
                 ) : (
                   <Button size="sm" onClick={() => openConnectionDialog(profile.id)}>

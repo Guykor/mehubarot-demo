@@ -2,18 +2,27 @@ import { useParams, Link } from "react-router-dom";
 import { Layout } from "@/components/Layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useProfilesDirectory } from "@/hooks/useProfile";
+import { useProfilesDirectory, useCurrentProfile, useFullProfile } from "@/hooks/useProfile";
 import { ArrowRight } from "lucide-react";
 import { ProfileCard } from "@/components/ProfileCard";
+import { useIsConnectedToProfile } from "@/hooks/useConnections";
 
 export default function ParticipantProfile() {
   const { id } = useParams();
   const { data: profiles = [] } = useProfilesDirectory();
-  const profile = profiles.find(p => p.id === id);
+  const { data: currentProfile } = useCurrentProfile();
+  const { isConnectedToProfile } = useIsConnectedToProfile();
+  const profile = profiles.find((item) => item.id === id);
+  const isOwnProfile = profile?.id === currentProfile?.id;
+  const showContactInfo = !!profile && (isOwnProfile || isConnectedToProfile(profile.id));
+  const { data: fullProfile } = useFullProfile(profile?.id, showContactInfo);
 
   if (!profile) {
     return <Layout><div className="text-center py-12">משתתף לא נמצא</div></Layout>;
   }
+
+  const displayProfile = showContactInfo && fullProfile ? { ...profile, ...fullProfile } : profile;
+  const connectionStatus = isOwnProfile ? "self" : showContactInfo ? "connected" : "not_connected";
 
   return (
     <Layout>
@@ -26,10 +35,11 @@ export default function ParticipantProfile() {
         </Link>
         <Card>
           <CardContent className="pt-6">
-            <ProfileCard 
-              profile={profile} 
-              variant="card" 
-              showContactInfo={false} 
+            <ProfileCard
+              profile={displayProfile}
+              variant="card"
+              showContactInfo={showContactInfo}
+              connectionStatus={connectionStatus}
             />
           </CardContent>
         </Card>

@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useDebug } from "@/hooks/useDebug";
 import { useEffect } from "react";
 import { mockNotifications, mockProfiles } from "@/lib/mockData";
+import { DEMO } from "@/lib/demo";
 
 export interface Notification {
   id: string;
@@ -23,7 +24,10 @@ export interface Notification {
 
 // Transform mock notifications to include actor_profile
 function getMockNotificationsWithProfiles(): Notification[] {
-  return [...mockNotifications].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((n) => {
+  return mockNotifications
+    .filter((notification) => notification.user_id === DEMO.userId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((n) => {
     const actorProfile = mockProfiles.find((p) => p.id === n.actor_profile_id);
     return {
       ...n,
@@ -139,7 +143,9 @@ export function useMarkAllAsRead() {
   return useMutation({
     mutationFn: async () => {
       if (useMockData) {
-        mockNotifications.forEach((n) => { n.read = true; });
+        mockNotifications
+          .filter((notification) => notification.user_id === DEMO.userId)
+          .forEach((notification) => { notification.read = true; });
         return;
       }
 

@@ -1,14 +1,23 @@
 // Deterministic synthetic dataset for the public demo.
 // All people and organizations are fictional. A seeded PRNG makes every load identical.
-import { Profile } from "@/hooks/useProfile";
-import { Tables } from "@/integrations/supabase/types";
-import { Cohort, UserCohort } from "@/hooks/useCohorts";
+import type { Profile } from "@/hooks/useProfile";
+import type { Tables } from "@/integrations/supabase/types";
+import type { Cohort, UserCohort } from "@/hooks/useCohorts";
 import { DEMO } from "@/lib/demo";
 
 export const MOCK_COMMUNITY_ID = DEMO.communityId;
 
-export type Connection = Tables<"connections">;
+export type ConnectionStatus = "pending" | "approved" | "declined";
+export type Connection = Tables<"connections"> & {
+  status: ConnectionStatus;
+  responded_at: string | null;
+  notes_author_id: string | null;
+};
 export type Notification = Tables<"notifications">;
+export type MockPendingRequest = Connection & {
+  profile: Profile;
+  direction: "received" | "sent";
+};
 
 // ---------- Seeded PRNG (mulberry32) ----------
 function mulberry32(seed: number) {
@@ -174,6 +183,9 @@ export const mockConnections: Connection[] = edges.map(([a, b], i) => {
     to_user_id: to,
     type,
     notes: rand() < 0.12 ? pick(NOTES) : null,
+    notes_author_id: from,
+    status: "approved",
+    responded_at: null,
     community_id: MOCK_COMMUNITY_ID,
     created_at: iso(created),
     updated_at: iso(created),
@@ -207,18 +219,52 @@ export const mockProfileCohorts: MockProfileCohort[] = mockProfiles.flatMap((p, 
   return rows;
 });
 
+// Five extra requests make the approval flow visible on the first load. The
+// original 290 relationships stay approved; these are intentionally pending.
+const activeProfileIds = new Set(
+  mockProfileCohorts
+    .filter((pc) => pc.cohort_id === DEFAULT_COHORT_ID)
+    .map((pc) => pc.profile_id),
+);
+const pendingCandidates = mockProfiles
+  .filter((profile) =>
+    profile.id !== DEMO.profileId &&
+    activeProfileIds.has(profile.id) &&
+    !edgeKeys.has(key(DEMO.profileId, profile.id)))
+  .slice(0, 5);
+
+pendingCandidates.forEach((profile, index) => {
+  const received = index < 3;
+  const created = EVENT_START + (9 + index) * DAY;
+  mockConnections.push({
+    id: `pending-${received ? "received" : "sent"}-${received ? index + 1 : index - 2}`,
+    from_user_id: received ? profile.id : DEMO.profileId,
+    to_user_id: received ? DEMO.profileId : profile.id,
+    type: TYPES[index % TYPES.length],
+    notes: null,
+    notes_author_id: received ? profile.id : DEMO.profileId,
+    status: "pending",
+    responded_at: null,
+    community_id: MOCK_COMMUNITY_ID,
+    created_at: iso(created),
+    updated_at: iso(created),
+  });
+});
+
 // ---------- Notifications for the demo user ----------
 const demoConns = mockConnections
-  .filter((c) => c.from_user_id === DEMO.profileId || c.to_user_id === DEMO.profileId)
+  .filter((c) =>
+    c.status === "approved" &&
+    (c.from_user_id === DEMO.profileId || c.to_user_id === DEMO.profileId))
   .sort((a, b) => b.created_at.localeCompare(a.created_at));
 const otherOf = (c: Connection) => (c.from_user_id === DEMO.profileId ? c.to_user_id : c.from_user_id);
 const nameOf = (id: string) => mockProfiles.find((p) => p.id === id)!.full_name;
 const NOTIF_SPEC: { type: Notification["type"]; verb: string; read: boolean }[] = [
-  { type: "connection_added", verb: "יצר/ה איתך חיבור", read: false },
+  { type: "connection_added", verb: "אישר/ה את בקשת החיבור שלך", read: false },
   { type: "connection_updated", verb: "עדכן/ה את החיבור איתך", read: false },
-  { type: "connection_added", verb: "יצר/ה איתך חיבור", read: false },
+  { type: "connection_added", verb: "אישר/ה את בקשת החיבור שלך", read: false },
   { type: "connection_updated", verb: "עדכן/ה את החיבור איתך", read: true },
-  { type: "connection_added", verb: "יצר/ה איתך חיבור", read: true },
+  { type: "connection_added", verb: "אישר/ה את בקשת החיבור שלך", read: true },
 ];
 export const mockNotifications: Notification[] = NOTIF_SPEC.map((s, i) => {
   const c = demoConns[i];
@@ -244,8 +290,153 @@ export function getMockProfileById(id: string): Profile | undefined {
   return mockProfiles.find((p) => p.id === id);
 }
 
+export function isMockConnectionVisible(connection: Connection): boolean {
+  return connection.status !== "declined";
+}
+
+export function isMockConnectionApproved(connection: Connection): boolean {
+  return connection.status === "approved";
+}
+
+export function getMockConnectionBetween(firstProfileId: string, secondProfileId: string): Connection | undefined {
+  return mockConnections.find((connection) =>
+    isMockConnectionVisible(connection) &&
+    ((connection.from_user_id === firstProfileId && connection.to_user_id === secondProfileId) ||
+      (connection.from_user_id === secondProfileId && connection.to_user_id === firstProfileId)));
+}
+
 export function getMockConnectionsForUser(profileId: string): Connection[] {
-  return mockConnections.filter((c) => c.from_user_id === profileId || c.to_user_id === profileId);
+  return mockConnections.filter((connection) =>
+    isMockConnectionVisible(connection) &&
+    (connection.from_user_id === profileId || connection.to_user_id === profileId));
+}
+
+export function getMockPendingRequests(profileId: string): {
+  received: MockPendingRequest[];
+  sent: MockPendingRequest[];
+} {
+  const requests = mockConnections
+    .filter((connection) =>
+      connection.status === "pending" &&
+      (connection.from_user_id === profileId || connection.to_user_id === profileId))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((connection) => {
+      const direction = connection.to_user_id === profileId ? "received" : "sent";
+      const otherProfileId = direction === "received" ? connection.from_user_id : connection.to_user_id;
+      const profile = getMockProfileById(otherProfileId);
+      return profile ? { ...connection, profile, direction } : null;
+    })
+    .filter((request): request is MockPendingRequest => request !== null);
+
+  return {
+    received: requests.filter((request) => request.direction === "received"),
+    sent: requests.filter((request) => request.direction === "sent"),
+  };
+}
+
+let requestSequence = 0;
+
+export function createMockConnectionRequest(
+  toUserId: string,
+  type: Connection["type"],
+  notes?: string,
+  fromUserId: string = DEMO.profileId,
+): Connection {
+  if (fromUserId === toUserId) throw new Error("לא ניתן לשלוח בקשת חיבור לעצמך");
+  if (!getMockProfileById(toUserId) || !getMockProfileById(fromUserId)) {
+    throw new Error("המשתתף לא נמצא");
+  }
+
+  const duplicate = getMockConnectionBetween(fromUserId, toUserId);
+  if (duplicate && (duplicate.status === "pending" || duplicate.status === "approved")) {
+    throw new Error(
+      duplicate.status === "approved"
+        ? "כבר קיים חיבור מאושר עם המשתתף הזה"
+        : "כבר קיימת בקשת חיבור ממתינה עם המשתתף הזה",
+    );
+  }
+
+  const now = new Date().toISOString();
+  const connection: Connection = {
+    id: `mock-request-${++requestSequence}`,
+    from_user_id: fromUserId,
+    to_user_id: toUserId,
+    type,
+    notes: notes || null,
+    notes_author_id: fromUserId,
+    status: "pending",
+    responded_at: null,
+    community_id: MOCK_COMMUNITY_ID,
+    created_at: now,
+    updated_at: now,
+  };
+  mockConnections.push(connection);
+  return connection;
+}
+
+export function respondToMockConnection(
+  connectionId: string,
+  responderProfileId: string,
+  action: "approve" | "decline",
+): Connection {
+  const connection = mockConnections.find((item) => item.id === connectionId);
+  if (!connection || connection.status !== "pending") {
+    throw new Error("בקשת החיבור כבר אינה ממתינה");
+  }
+  if (connection.to_user_id !== responderProfileId) {
+    throw new Error("רק מקבל הבקשה יכול לאשר או לדחות אותה");
+  }
+
+  const now = new Date().toISOString();
+  connection.status = action === "approve" ? "approved" : "declined";
+  connection.responded_at = now;
+  connection.updated_at = now;
+
+  if (action === "approve") {
+    const requester = getMockProfileById(connection.from_user_id);
+    const approver = getMockProfileById(responderProfileId);
+    if (requester && approver) {
+      mockNotifications.push({
+        id: `notif-approval-${connection.id}`,
+        user_id: requester.user_id,
+        type: "connection_added",
+        actor_profile_id: responderProfileId,
+        connection_id: connection.id,
+        message: `${approver.full_name} אישר/ה את בקשת החיבור שלך`,
+        read: false,
+        community_id: MOCK_COMMUNITY_ID,
+        created_at: now,
+      } as Notification);
+    }
+  }
+
+  return connection;
+}
+
+export function canSeeMockContact(viewerProfileId: string, targetProfileId: string): boolean {
+  if (viewerProfileId === targetProfileId) return true;
+  return getMockConnectionBetween(viewerProfileId, targetProfileId)?.status === "approved";
+}
+
+export function getMockConnectionNotes(connectionId: string, viewerProfileId: string): string | null {
+  const connection = mockConnections.find((item) => item.id === connectionId);
+  if (!connection) return null;
+  const authorId = connection.notes_author_id || connection.from_user_id;
+  return authorId === viewerProfileId ? connection.notes : null;
+}
+
+export function updateMockConnectionNotes(
+  connectionId: string,
+  viewerProfileId: string,
+  notes: string | null,
+): Connection {
+  const connection = mockConnections.find((item) => item.id === connectionId);
+  if (!connection) throw new Error("החיבור לא נמצא");
+  const authorId = connection.notes_author_id || connection.from_user_id;
+  if (authorId !== viewerProfileId) throw new Error("רק כותב ההערה יכול לערוך אותה");
+  connection.notes = notes;
+  connection.updated_at = new Date().toISOString();
+  return connection;
 }
 
 export function getMockNotificationsForUser(userId: string): Notification[] {
@@ -280,7 +471,8 @@ export function getMockProfilesInCohort(cohortId: string): typeof mockProfilesDi
 }
 
 export function getMockConnectionsInCohort(cohortId: string): Connection[] {
-  if (cohortId === ALL_COHORT_ID) return mockConnections;
+  const visibleConnections = mockConnections.filter(isMockConnectionVisible);
+  if (cohortId === ALL_COHORT_ID) return visibleConnections;
   const inCohort = new Set(mockProfileCohorts.filter((pc) => pc.cohort_id === cohortId).map((pc) => pc.profile_id));
-  return mockConnections.filter((c) => inCohort.has(c.from_user_id) && inCohort.has(c.to_user_id));
+  return visibleConnections.filter((c) => inCohort.has(c.from_user_id) && inCohort.has(c.to_user_id));
 }
